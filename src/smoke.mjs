@@ -253,7 +253,7 @@ try {
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Home', bubbles: true}));
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
     assert(document.activeElement === sixth.children[1] && tabStops()[0] === sixth.children[1], 'arrow navigation');
-    assert(input.placeholder === '1〜3文字' && input.getAttribute('aria-label') && !document.querySelector('label[for="character"]'), 'compact, accessible character input');
+    assert(input.placeholder === '1〜5文字' && input.getAttribute('aria-label') && !document.querySelector('label[for="character"]'), 'compact, accessible character input');
     enter('');
     chooseGroup('every');
     appendMode.click();
@@ -262,21 +262,24 @@ try {
     assert(input.value === '' && !preview.querySelector('path'), 'undo last character to empty');
     tap('人'); tap('木'); tap('人');
     assert(input.value === '人木人', 'nonconsecutive duplicates allowed');
-    tap('人');
-    assert(input.value === '人木' && meta.textContent === '人木', 'undo from full input');
+    tap('心'); tap('𠮟');
+    assert(input.value === '人木人心𠮟' && meta.textContent === input.value && preview.viewBox.baseVal.width === 904, 'append five characters');
+    tap('𠮟');
+    assert(input.value === '人木人心' && meta.textContent === input.value && preview.viewBox.baseVal.width === 738, 'undo fifth character');
+    enter('人木');
     tap('𠮟'); tap('𠮟');
     assert(input.value === '人木', 'undo supplementary character');
     tap('人'); enter('人'); tap('人');
     assert(input.value === '人人', 'manual input clears previous catalog click');
     appendMode.click(); tap('人'); tap('人');
     assert(input.value === '人', 'replace mode preserves repeated selection');
-    enter('森木木');
+    enter('森木木森木');
     chooseGroup('grade6');
     appendMode.click();
     sixth.children[1].click();
     assert(status.classList.contains('is-error'), 'append limit warning');
     appendMode.click();
-    assert(!status.classList.contains('is-error') && !sixth.hidden && meta.textContent === '森木木', 'stale append warning');
+    assert(!status.classList.contains('is-error') && !sixth.hidden && meta.textContent === '森木木森木', 'stale append warning');
     enter('森');
     assert(meta.textContent === '森' && document.querySelectorAll('#rows tr').length === 12 && !document.getElementById('grade1').hidden && document.getElementById('grade1').children.length === 80, 'grade 1 lookup failed');
     document.querySelector('#rows button[value="12"]').click();
@@ -285,7 +288,7 @@ try {
     assert(markers('始点').firstChild.id === '始点-2', 'stroke switch failed');
     meta.click();
     assert(!document.querySelector('#rows [aria-pressed="true"]') && markers('始点').children.length === 12, 'outside click must clear stroke selection');
-    for (const invalid of ['麒麟龘','ab','あおいう','', '<b>']) {
+    for (const invalid of ['麒麟龘','ab','あおいうえお','', '<b>']) {
       enter(invalid);
       assert(svg.disabled && png.disabled && !preview.querySelector('path'), 'invalid input was displayed: ' + invalid);
     }
@@ -434,18 +437,18 @@ try {
     if (ctx.getImageData(0,0,1,1).data[3] !== 0) throw new Error('Supplementary PNG transparency');
   })()`);
   const expectedPaths = await run(`(() => {
-    chooseCharacter('剥剝攝');
+    chooseCharacter('剥剝攝きゃ');
     document.getElementById('white-paper').click();
     document.getElementById('export').click();
-    return Array.from('剥剝攝', c => DATA.glyphs[c].outline);
+    return Array.from('剥剝攝きゃ', c => DATA.glyphs[c].outline);
   })()`, true);
-  const mixedSvg = (await readDownload('剥剝攝', 'svg')).toString('utf8');
-  if (expectedPaths[0] === expectedPaths[1] || !expectedPaths.every(d => mixedSvg.includes('d="' + d + '"'))) {
+  const mixedSvg = (await readDownload('剥剝攝きゃ', 'svg')).toString('utf8');
+  if (!mixedSvg.includes('width="4520"') || expectedPaths[0] === expectedPaths[1] || !expectedPaths.every(d => mixedSvg.includes('d="' + d + '"'))) {
     throw new Error('Variant outlines in JIS SVG');
   }
   await run(`document.getElementById('export-png').click()`, true);
-  const mixedPng = await readDownload('剥剝攝', 'png');
-  if (mixedPng.readUInt32BE(16) !== 2860 || mixedPng.readUInt32BE(20) !== 1200) throw new Error('JIS PNG dimensions');
+  const mixedPng = await readDownload('剥剝攝きゃ', 'png');
+  if (mixedPng.readUInt32BE(16) !== 4520 || mixedPng.readUInt32BE(20) !== 1200) throw new Error('JIS PNG dimensions');
   // Start a fresh download burst after the ten single-file export checks.
   await delay(1500);
   await run(`(() => {
@@ -477,7 +480,7 @@ try {
     await fs.rename(path.join(downloads,'筆順プロット-鬱木-U9B31-6728.png'),path.join(work,label + '.png'));
   }
   if (archived.get('鬱木-文字あり.png').equals(archived.get('鬱木-文字なし.png'))) throw Error('identical PNG variants');
-  await run(`chooseCharacter('木')`);
+  await run(`chooseCharacter('木心きゃく')`);
   for (const [name, width, height] of [['desktop',1280,860],['mobile',390,844]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     if (!await run(`document.documentElement.scrollWidth <= innerWidth`)) throw new Error(`horizontal overflow at ${name} size`);

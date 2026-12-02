@@ -223,7 +223,7 @@
         <div class="heading"><h2 id="catalog-title">文字一覧</h2><span id="count"></span></div>
         <div class="search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
-          <input id="character" aria-label="表示する文字" placeholder="1〜3文字" value="木" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="status">
+          <input id="character" aria-label="表示する文字" placeholder="1〜5文字" value="木" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="status">
         </div>
         <p id="status" role="status"></p>
         <div class="group-picker">
@@ -330,6 +330,7 @@
     const dotColor = document.getElementById('dot-color');
     const dotSize = document.getElementById('dot-size');
     const categories = document.getElementById('categories');
+    const MAX_CHARACTERS = 5;
     const appendMode = document.getElementById('append-mode');
     const input = document.getElementById('character');
     const preview = document.getElementById('preview');
@@ -624,7 +625,7 @@
       const value = normalizeInput(input.value);
       const chars = Array.from(value);
       const unknown = chars.find(ch => !Object.hasOwn(DATA.glyphs, ch));
-      const valid = chars.length > 0 && chars.length <= 3 && !unknown;
+      const valid = chars.length > 0 && chars.length <= MAX_CHARACTERS && !unknown;
       for (const ch of activeCharacter) choices.get(ch)?.setAttribute('aria-pressed', 'false');
       if (activeCharacter !== value) {
         selectedStroke = 0;
@@ -652,12 +653,12 @@
         }
         status.textContent = value + 'の始点・終点を表示しました。';
         revealSelection();
-      } else if (chars.length > 3) {
-        status.textContent = '表示できるのは3文字までです。';
+      } else if (chars.length > MAX_CHARACTERS) {
+        status.textContent = `表示できるのは${MAX_CHARACTERS}文字までです。`;
       } else if (unknown) {
         status.textContent = '「' + unknown + '」は収録されていません。';
       } else {
-        status.textContent = '収録文字を3文字まで入力できます。';
+        status.textContent = `収録文字を${MAX_CHARACTERS}文字まで入力できます。`;
       }
       updateNavigation();
       showCoordinates();
@@ -827,10 +828,10 @@
           return;
         }
         lastAppended = '';
-        if (letters.length >= 3) {
+        if (letters.length >= MAX_CHARACTERS) {
           if (input.getAttribute('aria-invalid') === 'true') return;
           status.classList.add('is-error');
-          status.textContent = '3文字入力済みです。追加するには入力欄から1文字削除してください。';
+          status.textContent = `${MAX_CHARACTERS}文字入力済みです。追加するには入力欄から1文字削除してください。`;
           return;
         }
         chooseCharacter(prefix + character);

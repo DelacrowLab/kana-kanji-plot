@@ -20,7 +20,7 @@ KanjiVGの各画を弧長に沿ってサンプリングし、Noto Sans JP Regula
 
 ## 複数文字の横組み
 
-2〜3文字のときは type-metrics.json に保存したフォントの送り幅とオフセットで各字の輪郭・端点を一緒に移動します。1文字は従来の240 × 240の字面を使います。収録文字やフォントを更新した場合は、HTMLをビルドする前にプロジェクト直下で `python src/type_metrics.py --font assets/NotoSansJP-VF.ttf` を実行してください。
+2〜5文字のときは type-metrics.json に保存したフォントの送り幅とオフセットで各字の輪郭・端点を一緒に移動します。1文字は従来の240 × 240の字面を使います。収録文字やフォントを更新した場合は、HTMLをビルドする前にプロジェクト直下で `python src/type_metrics.py --font assets/NotoSansJP-VF.ttf` を実行してください。
 
 ## 点の半径
 
