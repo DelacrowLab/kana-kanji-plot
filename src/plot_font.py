@@ -1,0 +1,191 @@
+"""指定したフォントの輪郭に合わせて、かな・漢字の始点と終点を推定する。"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import unicodedata
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+import numpy as np
+from fontTools.ttLib import TTFont, TTLibError
+
+from alignment import disk_fits
+from containment import InkBoundary, RADIUS
+from geometry import FRAME
+from joyo import COMPONENTS, SOURCES, read_character
+from kanji import compute_character
+from marker_counts import inspect_markers
+from winding_mask import winding_mask
+from plot_groups import read_groups
+from precompute import Builder, HERE, fit_kana, read_json
+
+
+def font_weight(font, requested):
+    axes = {a.axisTag: a for a in font['fvar'].axes} if 'fvar' in font else {}
+    if 'wght' in axes:
+        axis = axes['wght']
+        weight = axis.defaultValue if requested is None else requested
+        if not axis.minValue <= weight <= axis.maxValue:
+            raise ValueError(f'wght は {axis.minValue:g}〜{axis.maxValue:g} の範囲で指定してください')
+        return weight
+    if requested is not None:
+        raise ValueError('このフォントには可変ウェイトの wght 軸がありません')
+    return None
+
+
+def center_stem_entrance(glyph, stroke, mask, ink):
+    """A flared Mincho cap can attract a tip to the side of the vertical stem."""
+    x, y = glyph['strokes'][stroke][:2]
+    if int(y) + 12 >= FRAME:
+        return
+    bands = []
+    for offset in (0, 6, 9, 12):
+        row = mask[int(y) + offset]
+        edges = np.flatnonzero(np.diff(np.r_[False, row, False])).reshape(-1, 2)
+        near = [band for band in edges if band[0] - 4 <= x <= band[1] + 4]
+        if len(near) != 1:
+            return
+        bands.append(near[0])
+    widths = np.diff(bands, axis=1).ravel()
+    centers = np.mean(bands[1:], axis=1)
+    target = np.array([np.median(centers), y])
+    if (widths[0] >= 1.35 * max(widths[1:]) and np.ptp(centers) <= 1.5
+            and abs(x - target[0]) >= .25 * np.median(widths[1:])
+            and disk_fits(ink, target, glyph['radii'][stroke][0])):
+        glyph['strokes'][stroke][:2] = target.tolist()
+
+
+def fit_person_branch(glyph, mask, ink):
+    """Recover a right fall that the matcher placed on the detached left leg of 人."""
+    start = np.asarray(glyph['strokes'][1][:2])
+
+    def legs(row):
+        edges = np.flatnonzero(np.diff(np.r_[False, mask[row], False])).reshape(-1, 2)
+        return edges if len(edges) == 2 else None
+
+    y = int(np.floor(start[1]))
+    pair = legs(y)
+    if pair is None or not pair[0, 0] <= start[0] < pair[0, 1]:
+        return
+    # Follow the open gap up from the false endpoint until both legs join.
+    while y > 0 and (above := legs(y - 1)) is not None:
+        if np.any(np.maximum(pair[:, 0], above[:, 0]) >= np.minimum(pair[:, 1], above[:, 1])):
+            raise ValueError('左右の払いを合流位置まで追跡できません')
+        pair = above
+        y -= 1
+    x = (pair[0, 1] + pair[1, 0]) / 2
+    radius = glyph['radii'][1][0]
+    # Approach from above the cusp. For overlapping outlines the disk may
+    # cross an interior contour, so check the exposed edges of the filled union.
+    for depth in np.arange(.5, 2*radius + 4, .25):
+        center = np.array([x, y - depth])
+        if y > 0 and mask[y-1, int(x)] and disk_fits(ink, center, radius):
+            glyph['strokes'][1][:2] = center.tolist()
+            return
+    raise ValueError('右払いの分岐に点が収まりません')
+
+
+def generate(font, text, weight):
+    kana = read_json(HERE / 'stroke-source.json')
+    commit = kana['commit']
+    cmap = font.getBestCmap() or {}
+    characters = list(dict.fromkeys(text))
+    missing = ''.join(c for c in characters if ord(c) not in cmap)
+    if missing:
+        raise ValueError(f'このフォントに字形がありません: {missing}')
+    commands, boxes, groups = {}, {}, {}
+    with ZipFile(SOURCES / 'kanjivg.zip') as archive:
+        for c in characters:
+            if c in kana['characters']:
+                commands[c] = kana['characters'][c]
+                base = unicodedata.normalize('NFD', c)[0]
+                if base in kana['characters'] and ord(base) in cmap:
+                    commands[base] = kana['characters'][base]
+            else:
+                try:
+                    commands[c], boxes[c] = read_character(archive, commit, c, COMPONENTS | {'冖'})
+                except KeyError:
+                    raise ValueError(f'筆順原本に文字がありません: {c}') from None
+                groups[c] = [*boxes[c], *read_groups(archive, commit, c, commands[c])]
+    builder = Builder(font, commands.keys(), commands, weight=weight, normalize=True)
+    glyphs = {}
+    for c in characters:
+        try:
+            if c in boxes:
+                _, glyph, _ = compute_character(c, builder.outlines[c], commands[c], boxes[c],
+                                                plot_groups=groups[c], use_reviewed_falls=False)
+            else:
+                glyph = fit_kana(builder, c, reviewed=False)
+            if inspect_markers(c, glyph)['points'] != 2*len(commands[c]):
+                raise ValueError('筆順原本と点数が一致しません')
+            ink = InkBoundary(builder.outlines[c].contours, find_faces=False)
+            if c in ('人', '心'):
+                mask = winding_mask(builder.outlines[c].contours, FRAME, 1)
+                center_stem_entrance(glyph, 0 if c == '人' else 1, mask, ink)
+                if c == '人':
+                    fit_person_branch(glyph, mask, ink)
+            radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))
+            for i, (stroke, pair) in enumerate(zip(glyph['strokes'], radii), 1):
+                for xy, radius in zip(np.reshape(stroke, (2, 2)), pair):
+                    if radius <= 0 or not disk_fits(ink, xy, radius, margin=0):
+                        raise ValueError(f'第{i}画の点が輪郭に収まりません')
+            glyphs[c] = glyph
+        except (ValueError, RuntimeError, IndexError) as exc:
+            raise ValueError(f'「{c}」の推定に失敗しました: {exc.__cause__ or exc}') from exc
+    return {'viewBox': FRAME, 'radius': RADIUS, 'text': text, 'glyphs': glyphs,
+            'source': {'name': 'KanjiVG', 'commit': commit, 'author': 'Ulrich Apel and contributors',
+                       'license': 'CC BY-SA 3.0', 'url': 'https://kanjivg.tagaini.net/'}}
+
+
+def to_svg(data):
+    canvas = ET.Element('svg', xmlns='http://www.w3.org/2000/svg',
+                        viewBox=f'0 0 {FRAME * len(data["text"])} {FRAME}')
+    ET.SubElement(canvas, 'metadata').text = json.dumps(
+        {k: data[k] for k in ('font', 'source')}, ensure_ascii=False)
+    for idx, c in enumerate(data['text']):
+        glyph = data['glyphs'][c]
+        group = ET.SubElement(canvas, 'g', transform=f'translate({FRAME * idx} 0)')
+        ET.SubElement(group, 'title').text = c
+        ET.SubElement(group, 'path', d=glyph['outline'], fill='#c4c4c4')
+        for i, row in enumerate(glyph['strokes']):
+            radii = glyph['radii'][i] if 'radii' in glyph else (RADIUS, RADIUS)
+            stroke = ET.SubElement(group, 'g')
+            ET.SubElement(stroke, 'title').text = f'第{i+1}画'
+            for side, r in enumerate(radii):
+                x, y = row[2*side:2*side+2]
+                ET.SubElement(stroke, 'circle', cx=str(x), cy=str(y), r=str(r), fill='#df1422')
+    return ET.tostring(canvas, encoding='unicode')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--font', type=Path, required=True)
+    parser.add_argument('--face', type=int, default=0, help='TTC/OTC 内の書体番号（0から）')
+    parser.add_argument('--weight', type=float, help='可変フォントの wght 軸')
+    parser.add_argument('--text', required=True)
+    parser.add_argument('--output', type=Path, required=True, help='出力先の .json または .svg')
+    args = parser.parse_args()
+    if not args.text or args.face < 0 or args.output.suffix.lower() not in ('.json', '.svg'):
+        parser.error('文字列、0以上の書体番号、出力拡張子（.json または .svg）を確認してください')
+    if args.font.resolve() == args.output.resolve():
+        parser.error('フォントと出力先は別々に指定してください')
+    try:
+        with args.font.open('rb') as source:
+            if source.read(4) != b'ttcf' and args.face:
+                raise ValueError('--face に1以上を指定できるのはコレクション形式のみです')
+        with TTFont(args.font, fontNumber=args.face) as font:
+            weight = font_weight(font, args.weight)
+            result = generate(font, args.text, weight)
+            recorded_weight = font['OS/2'].usWeightClass if 'OS/2' in font else None
+            result['font'] = {'name': font['name'].getBestFullName(), 'face': args.face,
+                              'weight': weight if weight is not None else recorded_weight,
+                              'sha256': hashlib.sha256(args.font.read_bytes()).hexdigest()}
+        output = to_svg(result) if args.output.suffix.lower() == '.svg' else json.dumps(result, ensure_ascii=False)
+        args.output.write_text(output, encoding='utf8')
+    except (OSError, TTLibError, ValueError) as exc:
+        parser.exit(1, f'{parser.prog}: {exc}\n')
+
+
+if __name__ == '__main__':
+    main()

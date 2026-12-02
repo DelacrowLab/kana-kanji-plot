@@ -1,0 +1,53 @@
+import copy
+import unittest
+
+import numpy as np
+from fontTools.svgLib.path import parse_path
+
+from alignment import disk_fits
+from catalog_data import HERE, load_catalog
+from component_review import SOURCE, apply_glyph_review
+from containment import InkBoundary
+from geometry import SamplingPen
+from marker_size import MARGIN
+from precompute import read_json
+
+
+class ComponentReviewTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.glyphs = load_catalog(HERE / 'combined.json')['glyphs']
+        cls.records = read_json(SOURCE)
+
+    def test_published_positions_fit_the_outline(self):
+        for character, record in self.records.items():
+            with self.subTest(character=character):
+                glyph = self.glyphs[character]
+                pen = SamplingPen()
+                parse_path(glyph['outline'], pen)
+                ink = InkBoundary([np.asarray(p) for p in pen.paths], find_faces=False)
+                for stroke, side, before, after in record['points']:
+                    self.assertNotEqual(before, after)
+                    self.assertEqual(glyph['strokes'][stroke-1][side*2:side*2+2], after)
+                    self.assertTrue(disk_fits(ink, np.array(after), glyph['radii'][stroke-1][side], margin=MARGIN))
+                self.assertEqual(len({r for pair in glyph['radii'] for r in pair}), 1)
+                second = copy.deepcopy(glyph)
+                apply_glyph_review(character, second, record)
+                self.assertEqual(second, glyph)
+
+    def test_changed_source_requires_review(self):
+        glyph = copy.deepcopy(self.glyphs['油'])
+        record = self.records['油']
+        n, side = record['points'][0][:2]
+        glyph['strokes'][n-1][2*side] += 1
+        with self.assertRaisesRegex(ValueError, 'endpoint'):
+            apply_glyph_review('油', glyph, record)
+
+    def test_distinct_bands_and_stroke_tips(self):
+        for character, number in [('油', 7), ('抽', 7), ('宙', 7), ('届', 7)]:
+            strokes = self.glyphs[character]['strokes']
+            self.assertGreater(strokes[number-1][1], strokes[number-4][1]+12)
+            self.assertLess(strokes[number-1][1], strokes[number][1]-12)
+        for character, number in [('素', 6), ('繁', 12), ('淡', 4)]:
+            points = np.reshape(self.glyphs[character]['strokes'][number-1], (2, 2))
+            self.assertGreater(np.linalg.norm(points[1]-points[0]), 14)

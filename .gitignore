@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+/reference/
+/sheets/
+/かなの筆順プロット.html
+/SHA256SUMS.txt
+/AGENTS.md
+/sources/mext.pdf
+/sample.json
+/sample.svg
