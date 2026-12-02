@@ -8,7 +8,7 @@ from fontTools.ttLib import TTFont
 
 from containment import InkBoundary
 from geometry import SamplingPen
-from plot_font import center_stem_entrance, font_weight, generate, to_svg
+from plot_font import center_stem_entrance, fit_box_end, fit_ei_junctions, font_weight, generate, to_svg
 from winding_mask import winding_mask
 from precompute import HERE
 
@@ -44,6 +44,43 @@ class CustomFontTests(unittest.TestCase):
                     data['font'] = {'weight': weight}
                     svg = ET.fromstring(to_svg(data))
                     self.assertEqual(len(svg.findall('.//{*}circle')), 16)
+
+    def test_ei_merged_junctions(self):
+        # A single outline contains the hooked stem and the two right branches.
+        outline = np.array([(50,60),(102,60),(102,90),(131,121),(160,90),(167,97),
+                            (139,128),(185,169),(179,177),(102,106),(102,180),
+                            (80,180),(80,172),(94,172),(94,68),(50,68),(50,60)], float)
+        glyph = {'strokes': [[0]*4, [55,64,84,176], [0]*4,
+                             [162,96,125,118], [125,118,180,172]], 'radii': [[2,2]]*5}
+        fit_ei_junctions(glyph, [outline], InkBoundary([outline], find_faces=False))
+        np.testing.assert_allclose(glyph['strokes'][4][:2], [98,98], atol=5)
+        np.testing.assert_allclose(glyph['strokes'][3][2:], [132,127], atol=4)
+
+    def test_box_protrusion_preserves_the_closing_bar(self):
+        outline = np.array([(60,60),(180,60),(180,182),(170,182),(170,170),(70,170),
+                            (70,182),(60,182),(60,60)], float)
+        hole = np.array([(70,70),(70,160),(170,160),(170,70),(70,70)], float)
+        contours = [outline, hole]
+        glyph = {'strokes': [[65,65,65,178],[65,65,175,165],[65,165,175,165]], 'radii': [[3,3]]*3}
+        fit_box_end(glyph, winding_mask(contours, 240, 1), InkBoundary(contours, find_faces=False))
+        self.assertGreater(glyph['strokes'][1][3], 177)
+        self.assertEqual(glyph['strokes'][2], [65,165,175,165])
+
+    def test_new_sample_characters_at_two_weights(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            for weight in (100, 400):
+                with self.subTest(weight=weight):
+                    data = generate(font, '永口が', weight)
+                    ei, box, kana = [np.array(data['glyphs'][c]['strokes']) for c in '永口が']
+                    self.assertEqual([len(ei), len(box), len(kana)], [5,3,5])
+                    # In this font the fifth stroke has an independent, high entrance.
+                    self.assertTrue(np.all(ei[4,:2] + [8,25] < ei[3,2:]))
+                    self.assertLess(ei[1,2], ei[4,0])
+                    self.assertGreater(box[1,3], box[2,3] + 6)
+                    for mark in kana[3:]:
+                        self.assertTrue(np.all(mark[2:] > mark[:2]))
+                    self.assertGreater(kana[4,0], kana[3,2])
+                    self.assertLess(kana[4,1], kana[3,1])
 
     def test_flared_entrance_follows_the_narrow_stem(self):
         outline = np.array([(90,50),(110,50),(110,54),(102,58),(102,110),

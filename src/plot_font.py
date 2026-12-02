@@ -12,9 +12,9 @@ from fontTools.ttLib import TTFont, TTLibError
 
 from alignment import disk_fits
 from containment import InkBoundary, RADIUS
-from geometry import FRAME
+from geometry import FRAME, SkeletonGraph, thin, traced_route
 from joyo import COMPONENTS, SOURCES, read_character
-from kanji import compute_character
+from kanji import compute_character, winding_parts
 from marker_counts import inspect_markers
 from winding_mask import winding_mask
 from plot_groups import read_groups
@@ -86,6 +86,64 @@ def fit_person_branch(glyph, mask, ink):
     raise ValueError('右払いの分岐に点が収まりません')
 
 
+def fit_ei_junctions(glyph, contours, ink):
+    """Locate the two junctions of 永 when the stem and both right arms share one outline."""
+    stem, sweep, fall = (np.reshape(glyph['strokes'][i], (2, 2)) for i in (1, 3, 4))
+    tips = np.array([fall[1], stem[0], stem[1], sweep[0]])
+    owners = [part for part in winding_parts(contours)
+              if (InkBoundary(part, find_faces=False).room(tips) >= 0).all()]
+    if len(owners) != 1:
+        return
+    mask = winding_mask(owners[0], FRAME, 1)
+    graph = SkeletonGraph(thin(mask), owners[0], mask)
+    root, *ends = [int(np.argmin(np.linalg.norm(graph.points - tip, axis=1))) for tip in tips]
+    parents = graph.shortest_tree(root, np.ones(len(graph.points)))
+    if any(parents[i] < 0 for i in ends):
+        return
+    top, bottom, upper_right = [traced_route(i, root, parents)[::-1] for i in ends]
+
+    def junction(other):
+        shared = [a for a, b in zip(top, other) if a == b]
+        if not shared or len(shared) == min(len(top), len(other)):
+            return None
+        return graph.points[shared[-1]] + .5
+
+    # Follow the centerlines from the right fall's tip. The upper-right
+    # stroke joins it first; the upright stem joins it farther up and left.
+    start, end = junction(bottom), junction(upper_right)
+    if start is None or end is None or not np.all(end - start > 2):
+        return
+    if disk_fits(ink, start, glyph['radii'][4][0]) and disk_fits(ink, end, glyph['radii'][3][1]):
+        glyph['strokes'][4][:2] = start.tolist()
+        glyph['strokes'][3][2:] = end.tolist()
+
+
+def fit_box_end(glyph, mask, ink):
+    """Follow the right upright of 口 below the closing bar if it protrudes."""
+    left, _, right, bar_y = glyph['strokes'][2]
+    end = np.array(glyph['strokes'][1][2:])
+    radius = glyph['radii'][1][1]
+    if np.linalg.norm(end - (right, bar_y)) > radius + 1 or right <= left:
+        return
+    middle = round((left + right) / 2)
+    bar = np.flatnonzero(mask[:, middle])
+    if not len(bar):
+        return
+    rows, cols = np.nonzero(mask[bar[-1]+1:, middle:])
+    if not len(rows) or min(rows) != 0 or np.ptp(cols) > (right-left)/4:
+        return
+    bottom = bar[-1] + 2 + max(rows)
+    if bottom - bar[-1] < radius + 2:
+        return
+    for y in np.arange(bottom-radius, bar[-1], -.25):
+        xs = cols[rows == int(y) - bar[-1] - 1]
+        if len(xs) and np.all(np.diff(xs) == 1):
+            target = np.array([middle + (xs[0]+xs[-1]+1)/2, y])
+            if abs(target[0] - right) <= radius+2 and disk_fits(ink, target, radius):
+                glyph['strokes'][1][2:] = target.tolist()
+                return
+
+
 def generate(font, text, weight):
     kana = read_json(HERE / 'stroke-source.json')
     commit = kana['commit']
@@ -125,6 +183,10 @@ def generate(font, text, weight):
                 center_stem_entrance(glyph, 0 if c == '人' else 1, mask, ink)
                 if c == '人':
                     fit_person_branch(glyph, mask, ink)
+            if c == '口':
+                fit_box_end(glyph, winding_mask(builder.outlines[c].contours, FRAME, 1), ink)
+            if c == '永':
+                fit_ei_junctions(glyph, builder.outlines[c].contours, ink)
             radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))
             for i, (stroke, pair) in enumerate(zip(glyph['strokes'], radii), 1):
                 for xy, radius in zip(np.reshape(stroke, (2, 2)), pair):
@@ -163,7 +225,7 @@ def main():
     parser.add_argument('--font', type=Path, required=True)
     parser.add_argument('--face', type=int, default=0, help='TTC/OTC 内の書体番号（0から）')
     parser.add_argument('--weight', type=float, help='可変フォントの wght 軸')
-    parser.add_argument('--text', required=True)
+    parser.add_argument('--text', default='人心永口が', help='出力文字列（既定は書体確認用の「人心永口が」）')
     parser.add_argument('--output', type=Path, required=True, help='出力先の .json または .svg')
     args = parser.parse_args()
     if not args.text or args.face < 0 or args.output.suffix.lower() not in ('.json', '.svg'):
