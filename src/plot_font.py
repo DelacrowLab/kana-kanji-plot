@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+from functools import lru_cache
 from pathlib import Path
 import re
 import unicodedata
@@ -15,12 +16,29 @@ from alignment import crossing, disk_fits
 from containment import InkBoundary, RADIUS
 from geometry import FRAME, SkeletonGraph, thin, traced_route
 from joyo import COMPONENTS, SOURCES, read_character
-from stroke_axis import center_stroke_axes
+from jis import apply_reviewed_centers
+from stroke_axis import center_stroke_axes, falling_end_records
 from kanji import compute_character, winding_parts
 from marker_counts import inspect_markers
 from winding_mask import winding_mask
 from plot_groups import read_groups
 from precompute import Builder, HERE, fit_kana, read_json
+
+
+@lru_cache(maxsize=1)
+def reviewed_marker_sizes():
+    records = read_json(SOURCES / 'jis2-reviewed.json')
+    return {c: record for c, record in records.items() if 'radius' in record}
+
+
+def prepare_reviewed_falling_end(character, glyph, trace):
+    # Some reviewed tips require the catalog's smaller, glyph-wide dot size.
+    size = reviewed_marker_sizes().get(character)
+    if size is None:
+        return
+    ends = falling_end_records().get(character)
+    if ends and ends['outline'] == hashlib.sha256(glyph['outline'].encode()).hexdigest():
+        apply_reviewed_centers(glyph, trace, size)
 
 
 def font_weight(font, requested):
@@ -212,6 +230,7 @@ def generate(font, text, weight):
                 raise ValueError('筆順原本と点数が一致しません')
             ink = InkBoundary(builder.outlines[c].contours, find_faces=False)
             if c in boxes:
+                prepare_reviewed_falling_end(c, glyph, trace)
                 original = np.reshape(glyph['strokes'], (-1, 2)).copy()
             if c in ('人', '心'):
                 mask = winding_mask(builder.outlines[c].contours, FRAME, 1)

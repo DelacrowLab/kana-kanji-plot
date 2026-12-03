@@ -46,6 +46,17 @@ class StrokeAxisTests(unittest.TestCase):
                 self.assertEqual(result[c]['strokes'][number-1][2:], point)
                 self.assertEqual(self.catalog[c]['strokes'][number-1][2:], point)
 
+    def test_falling_end_uses_the_reviewed_jis_marker_size(self):
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            regular = generate(font, '墺礇', 400)['glyphs']
+            bold = generate(font, '墺礇', 700)['glyphs']
+        for c, stroke, radius, end in [('墺', 16, 3.23, [190.05, 190.50]),
+                                       ('礇', 18, 3.02, [190.73, 190.66])]:
+            with self.subTest(character=c):
+                self.assertEqual(regular[c]['strokes'][stroke-1][2:], end)
+                self.assertEqual(set(r for pair in regular[c]['radii'] for r in pair), {radius})
+                self.assertNotEqual(bold[c]['strokes'][stroke-1][2:], end)
+
     def test_reviewed_center_requires_the_same_input_geometry(self):
         original = copy.deepcopy(self.catalog['探'])
         original['strokes'][5][:2] = [130.93, 73.27]
