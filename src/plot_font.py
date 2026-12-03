@@ -5,6 +5,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 import re
+import sys
 import unicodedata
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -14,13 +15,17 @@ from fontTools.ttLib import TTFont, TTLibError
 
 from alignment import crossing, disk_fits
 from containment import InkBoundary, RADIUS
-from geometry import FRAME, SkeletonGraph, thin, traced_route
-from joyo import COMPONENTS, SOURCES, read_character
+from geometry import FRAME, SkeletonGraph, fit_reference, polygon_area, thin, traced_route
+from joyo import COMPONENTS, SOURCES
+from kanjivg_source import read_stroke_record
 from jis import apply_reviewed_centers
 from stroke_axis import center_stroke_axes, falling_end_records
 from kanji import compute_character, winding_parts
 from marker_counts import inspect_markers
 from winding_mask import winding_mask
+from jis_catalog import level_one, level_two
+from stroke_checks import check_character
+from unreviewed_geometry import center_falling_tip, separate_lower_bar
 from plot_groups import read_groups
 from precompute import Builder, HERE, fit_kana, read_json
 
@@ -194,6 +199,92 @@ def normalize_kana_input(text):
     return re.sub(r'[ぁ-ゖゝァ-ヺヽ][\u3099\u309a]', lambda m: unicodedata.normalize('NFC', m[0]), full_width)
 
 
+@lru_cache(maxsize=1)
+def published_kanji():
+    common = read_json(SOURCES / 'joyo-catalog.json')['entries']
+    return set(level_one() + level_two()) | {entry['character'] for entry in common}
+
+
+@lru_cache(maxsize=1)
+def published_outlines():
+    # Keep fingerprints only. The same character in another font can be fitted.
+    hashes = {}
+    for layer in ('combined', 'joyo-glyphs', 'jis-glyphs', 'jis2-glyphs'):
+        glyphs = read_json(HERE / (layer + '.json'))['glyphs']
+        hashes.update((c, hashlib.sha256(g['outline'].encode()).digest()) for c, g in glyphs.items())
+    return hashes
+
+
+def introduces_overlap(before, after, radii):
+    a, b = np.triu_indices(radii.size, 1)
+    points = np.asarray(before).reshape(-1, 2)
+    changed = np.asarray(after).reshape(-1, 2)
+    limit = radii.ravel()[a]+radii.ravel()[b]
+    separate = np.linalg.norm(points[a]-points[b], axis=1) >= limit
+    return np.any(separate & (np.linalg.norm(changed[a]-changed[b], axis=1) < limit))
+
+
+def review_fit(character, outline, commands, types, boxes, glyph, trace, ink, locked):
+    strokes = glyph['strokes']
+    roofs = [ids for name, ids in boxes if name == '冖']
+    def findings(rows):
+        return check_character(commands, rows, roofs, check_spacing=True, check_direction=True)
+
+    issues = findings(strokes)
+    paired = [ids for kind, ids in issues if kind == 'duplicate-pair' and ('horizontal-order', ids) in issues]
+    ends = [i for i, kind in enumerate(types) if kind.startswith('㇏')
+            and trace[i][1] in ('face', 'tip', 'projected', 'stroke-axis')]
+    if not (paired or ends):
+        return issues
+    if (character in published_kanji() and
+            published_outlines().get(character) == hashlib.sha256(glyph['outline'].encode()).digest()):
+        return issues
+    contours = outline.contours
+    paths = fit_reference(commands, contours)
+    radii = np.array(glyph.get('radii', [[RADIUS, RADIUS]] * len(strokes)))
+    protected = set(locked) | {int(k) for k in glyph.get('originalPoints', {})}
+    if paired:
+        mask = winding_mask(contours, FRAME, 1)
+        for pair in paired:
+            i = pair[1]-1
+            if protected.intersection((2*i, 2*i+1)):
+                continue
+            trial = separate_lower_bar(paths, strokes, pair, radii[i], mask, ink)
+            if trial is not None:
+                rows = strokes.copy()
+                for j, row in trial.items():
+                    rows[j] = row
+                moved = [(j, side, np.array(row[k:k+2])) for j, row in trial.items()
+                         for side, k in enumerate((0, 2)) if row[k:k+2] != strokes[j][k:k+2]]
+                if any(2*j+side in protected or not disk_fits(ink, xy, radii[j, side])
+                       for j, side, xy in moved):
+                    continue
+                remaining = findings(rows)
+                if (set(remaining) < set(issues) and ('duplicate-pair', pair) not in remaining
+                        and not introduces_overlap(strokes, rows, radii)):
+                    strokes[:] = rows
+                    issues = remaining
+    if ends:
+        parts = [(c, c.min(0), c.max(0), InkBoundary([c], find_faces=False))
+                 for c in contours if polygon_area(c) > 0]
+        points = np.asarray(strokes).reshape(-1, 2).copy()
+        for i in ends:
+            index = 2*i+1
+            if index in protected:
+                continue
+            target = center_falling_tip(points[index], radii[i, 1], paths[i], parts, contours, ink,
+                                        np.delete(points, index, axis=0), np.delete(radii.ravel(), index))
+            if target is not None:
+                rows = strokes.copy()
+                rows[i] = [*strokes[i][:2], *target.tolist()]
+                remaining = findings(rows)
+                if set(remaining) <= set(issues):
+                    strokes[i] = rows[i]
+                    points[index] = target
+                    issues = remaining
+    return issues
+
+
 def generate(font, text, weight):
     kana = read_json(HERE / 'stroke-source.json')
     commit = kana['commit']
@@ -203,7 +294,8 @@ def generate(font, text, weight):
     missing = ''.join(c for c in characters if ord(c) not in cmap)
     if missing:
         raise ValueError(f'このフォントに字形がありません: {missing}')
-    commands, boxes, groups = {}, {}, {}
+    commands, boxes, groups, types = {}, {}, {}, {}
+    missing_sources = []
     with ZipFile(SOURCES / 'kanjivg.zip') as archive:
         for c in characters:
             if c in kana['characters']:
@@ -213,10 +305,13 @@ def generate(font, text, weight):
                     commands[base] = kana['characters'][base]
             else:
                 try:
-                    commands[c], boxes[c] = read_character(archive, commit, c, COMPONENTS | {'冖'})
+                    commands[c], types[c], boxes[c] = read_stroke_record(archive, commit, c, COMPONENTS | {'冖'})
                 except KeyError:
-                    raise ValueError(f'筆順原本に文字がありません: {c}') from None
+                    missing_sources.append(c)
+                    continue
                 groups[c] = [*boxes[c], *read_groups(archive, commit, c, commands[c])]
+    if missing_sources:
+        raise ValueError(f"筆順原本に文字がありません: {''.join(missing_sources)}")
     builder = Builder(font, commands.keys(), commands, weight=weight, normalize=True)
     glyphs = {}
     for c in characters:
@@ -245,6 +340,10 @@ def generate(font, text, weight):
                 current = np.reshape(glyph['strokes'], (-1, 2))
                 fitted = np.flatnonzero(np.any(current != original, axis=1))
                 center_stroke_axes(glyph, commands[c], trace, locked=fitted, character=c)
+                issues = review_fit(c, builder.outlines[c], commands[c], types[c], boxes[c],
+                                    glyph, trace, ink, fitted)
+                if issues:
+                    glyph['reviewWarnings'] = [{'kind': kind, 'strokes': list(ids)} for kind, ids in issues]
             radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))
             for i, (stroke, pair) in enumerate(zip(glyph['strokes'], radii), 1):
                 for xy, radius in zip(np.reshape(stroke, (2, 2)), pair):
@@ -303,6 +402,10 @@ def main():
                               'sha256': hashlib.sha256(args.font.read_bytes()).hexdigest()}
         output = to_svg(result) if args.output.suffix.lower() == '.svg' else json.dumps(result, ensure_ascii=False)
         args.output.write_text(output, encoding='utf8')
+        for character, glyph in result['glyphs'].items():
+            for issue in glyph.get('reviewWarnings', []):
+                numbers = '・'.join(str(n) for n in issue['strokes'])
+                print(f"要確認 {character} 第{numbers}画 ({issue['kind']})", file=sys.stderr)
     except (OSError, TTLibError, ValueError) as exc:
         parser.exit(1, f'{parser.prog}: {exc}\n')
 

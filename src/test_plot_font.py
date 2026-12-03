@@ -130,10 +130,33 @@ class CustomFontTests(unittest.TestCase):
             self.assertEqual(normalize_kana_input('神' + variant + '𠮟'), '神ガパ𠮟')
         self.assertEqual(normalize_kana_input('ｷｬｰ神Ａ①゛゜'), 'キャー神Ａ①゛゜')
 
+    def test_unreviewed_bars_and_unresolved_short_stroke(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyphs = generate(font, '鱏鱓碑繫', 400)['glyphs']
+        for c in '鱏鱓':
+            upper, lower = glyphs[c]['strokes'][20:22]
+            self.assertLess(upper[1]+12, lower[1])
+            self.assertLess(lower[0], upper[0])
+            self.assertLess(upper[2], lower[2])
+            self.assertNotIn('reviewWarnings', glyphs[c])
+        frame = glyphs['碑']['strokes']
+        self.assertEqual(frame[6][2:], frame[9][:2])
+        self.assertEqual(frame[7][2:], frame[9][2:])
+        self.assertGreater(frame[9][1]-frame[8][1], 20)
+        self.assertIn({'kind': 'shortened-stroke', 'strokes': [9]}, glyphs['繫']['reviewWarnings'])
+
+    def test_unreviewed_falling_tip(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyph = generate(font, '萊', 400)['glyphs']['萊']
+        # Independently measured center of the short exposed tip section.
+        np.testing.assert_allclose(glyph['strokes'][10][2:], [188.41, 184.66], atol=.2)
+
     def test_missing_input_and_weight_range(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             with self.assertRaisesRegex(ValueError, '筆順原本'):
                 generate(font, ' ', 400)
+            with self.assertRaisesRegex(ValueError, '筆順原本に文字がありません: 觶郗'):
+                generate(font, '觶人郗觶', 400)
             with self.assertRaisesRegex(ValueError, '字形'):
                 generate(font, '\U0010ffff', 400)
             with self.assertRaisesRegex(ValueError, '範囲'):
