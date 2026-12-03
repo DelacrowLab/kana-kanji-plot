@@ -11,7 +11,7 @@ from zipfile import ZipFile
 import numpy as np
 from fontTools.ttLib import TTFont, TTLibError
 
-from alignment import disk_fits
+from alignment import crossing, disk_fits
 from containment import InkBoundary, RADIUS
 from geometry import FRAME, SkeletonGraph, thin, traced_route
 from joyo import COMPONENTS, SOURCES, read_character
@@ -87,6 +87,24 @@ def fit_person_branch(glyph, mask, ink):
     raise ValueError('右払いの分岐に点が収まりません')
 
 
+def fit_junction_disk(ink, center, radius):
+    if disk_fits(ink, center, radius):
+        return center
+    # The centerline is pixel-based. Search only the immediate neighborhood
+    # of this junction and verify clearance on the actual outline.
+    limit = min(2.0, radius)
+    axis = np.arange(-2, 2.01, .25)
+    offsets = np.stack(np.meshgrid(axis, axis), axis=-1).reshape(-1, 2)
+    lengths = np.linalg.norm(offsets, axis=1)
+    nearby = offsets[lengths <= limit]
+    candidates = center + nearby
+    safe = ink.room(candidates) >= radius + .16
+    if np.any(safe):
+        idx = np.argmin(np.linalg.norm(nearby[safe], axis=1))
+        return candidates[safe][idx]
+    return None
+
+
 def fit_ei_junctions(glyph, contours, ink):
     """Locate the two junctions of 永 when the stem and both right arms share one outline."""
     stem, sweep, fall = (np.reshape(glyph['strokes'][i], (2, 2)) for i in (1, 3, 4))
@@ -114,7 +132,9 @@ def fit_ei_junctions(glyph, contours, ink):
     start, end = junction(bottom), junction(upper_right)
     if start is None or end is None or not np.all(end - start > 2):
         return
-    if disk_fits(ink, start, glyph['radii'][4][0]) and disk_fits(ink, end, glyph['radii'][3][1]):
+    start = fit_junction_disk(ink, start, glyph['radii'][4][0])
+    end = fit_junction_disk(ink, end, glyph['radii'][3][1])
+    if start is not None and end is not None and np.all(end - start > 2):
         glyph['strokes'][4][:2] = start.tolist()
         glyph['strokes'][3][2:] = end.tolist()
 
@@ -139,8 +159,12 @@ def fit_box_end(glyph, mask, ink):
     for y in np.arange(bottom-radius, bar[-1], -.25):
         xs = cols[rows == int(y) - bar[-1] - 1]
         if len(xs) and np.all(np.diff(xs) == 1):
-            target = np.array([middle + (xs[0]+xs[-1]+1)/2, y])
-            if abs(target[0] - right) <= radius+2 and disk_fits(ink, target, radius):
+            probe = middle + (xs[0]+xs[-1]+1)/2
+            walls = crossing(ink, [probe, y], 0)
+            if walls is None:
+                continue
+            target = np.round([np.mean(walls), y], 2)
+            if abs(target[0] - right) <= radius+2 and disk_fits(ink, target, radius, margin=.02):
                 glyph['strokes'][1][2:] = target.tolist()
                 return
 

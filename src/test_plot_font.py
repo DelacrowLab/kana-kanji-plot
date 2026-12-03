@@ -8,7 +8,7 @@ from fontTools.ttLib import TTFont
 
 from containment import InkBoundary
 from geometry import SamplingPen
-from plot_font import center_stem_entrance, fit_box_end, fit_ei_junctions, font_weight, generate, normalize_kana_input, to_svg
+from plot_font import center_stem_entrance, fit_box_end, fit_ei_junctions, fit_junction_disk, font_weight, generate, normalize_kana_input, to_svg
 from winding_mask import winding_mask
 from precompute import HERE
 
@@ -65,6 +65,30 @@ class CustomFontTests(unittest.TestCase):
         fit_box_end(glyph, winding_mask(contours, 240, 1), InkBoundary(contours, find_faces=False))
         self.assertGreater(glyph['strokes'][1][3], 177)
         self.assertEqual(glyph['strokes'][2], [65,165,175,165])
+
+    def test_subpixel_junction_stays_local_and_inside(self):
+        contour = np.array([(0,0),(10,0),(10,30),(0,30),(0,0)], float)
+        ink = InkBoundary([contour], find_faces=False)
+        point = fit_junction_disk(ink, np.array([7.5,15.5]), 3.58)
+        self.assertIsNotNone(point)
+        self.assertGreaterEqual(ink.room(point[None])[0], 3.58 + .16)
+        self.assertLessEqual(np.linalg.norm(point - [7.5,15.5]), 2)
+        self.assertIsNone(fit_junction_disk(ink, np.array([10.5,15.5]), 3.58))
+
+    def test_box_tip_on_stem_barely_wider_than_disk(self):
+        outline = np.array([(60,60),(178.67,60),(178.67,182),(170.58,182),
+                            (170.58,166),(70,166),(70,182),(60,182),(60,60)])
+        hole = np.array([(70,70),(70,159),(170.58,159),(170.58,70),(70,70)])
+        contours = [outline, hole]
+        glyph = {'strokes': [[65,65,65,177],[65,65,174.25,162.5],[65,162.5,174.25,162.5]],
+                 'radii': [[4,4]]*3}
+        ink = InkBoundary(contours, find_faces=False)
+        fit_box_end(glyph, winding_mask(contours, 240, 1), ink)
+        tip = np.array(glyph['strokes'][1][2:])
+        self.assertAlmostEqual(tip[0], 174.625, delta=.01)
+        self.assertGreater(tip[1], 177)
+        self.assertGreater(ink.room(tip[None])[0], 4)
+        self.assertEqual(glyph['strokes'][2][2:], [174.25,162.5])
 
     def test_new_sample_characters_at_two_weights(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
