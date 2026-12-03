@@ -10,7 +10,7 @@ from upward_hooks import HOOK_TYPES
 
 SOURCE = Path(__file__).resolve().parent
 KVG = '{http://kanjivg.tagaini.net}'
-FEATURES = FALL_COMPONENTS | AXIS_COMPONENTS | {'宀', '亠', '冖', '囗'}
+FEATURES = FALL_COMPONENTS | AXIS_COMPONENTS | {'宀', '亠', '冖', '囗', '天'}
 
 
 def read_groups(archive, commit, character, commands):

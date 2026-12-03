@@ -10,7 +10,7 @@ from containment import InkBoundary
 from joyo import SOURCES, read_character
 from kanji import compute_character
 from precompute import Builder, read_json
-from square_contacts import align_enclosure_base, align_square_contacts, measured_contact
+from square_contacts import align_enclosure_base, align_square_contacts, align_ten_top, measured_contact
 
 
 class SquareContactTests(unittest.TestCase):
@@ -60,6 +60,30 @@ class SquareContactTests(unittest.TestCase):
         before = copy.deepcopy(glyph)
         align_enclosure_base(glyph, [0, 1, 5], trace)
         self.assertEqual(glyph, before)
+
+    def test_ten_upper_bar(self):
+        glyph = load_catalog(HERE/'combined.json')['glyphs']['天']
+        self.assertEqual(glyph['strokes'][0][1::2], [56.19, 56.19])
+        self.assertEqual(glyph['strokes'][2][:2], [118.33, 56.19])
+        before = copy.deepcopy(glyph)
+        before['strokes'][2][1] = 54.11
+        trace = [['face', 'face'] for _ in before['strokes']]
+        align_ten_top(before, range(4), trace)
+        self.assertEqual(before, glyph)
+        self.assertEqual(trace[2][0], 'square-on-1')
+        align_ten_top(before, range(4), trace)
+        self.assertEqual(before, glyph)
+
+        for protect in ('reviewed', 'tilted'):
+            with self.subTest(protect=protect):
+                before = copy.deepcopy(glyph)
+                before['strokes'][2][1] = 54.11
+                trace[2][0] = 'reviewed' if protect == 'reviewed' else 'face'
+                if protect == 'tilted':
+                    before['strokes'][0][3] += 2
+                expected = copy.deepcopy(before)
+                align_ten_top(before, range(4), trace)
+                self.assertEqual(before, expected)
 
     def test_gap_crossing_and_slant(self):
         def rectangle(l, t, r, b):

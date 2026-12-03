@@ -34,7 +34,7 @@ def joined_in_ink(ink, target, inside, axis):
     return len(samples) > 0 and np.all(ink.room(samples) > 0)
 
 
-def measured_contact(ink, point, radius, host, axis, sign):
+def measured_contact(ink, point, radius, host, axis, sign, *, distances=(6, 8, 10, 12, 14)):
     """Measure host walls on either side and verify the incoming stem in the font."""
     other = 1 - axis
     along = np.eye(2)[other]
@@ -43,7 +43,7 @@ def measured_contact(ink, point, radius, host, axis, sign):
     sides = []
     for direction, available in ((-1, point[other]-low), (1, high-point[other])):
         bands = []
-        for distance in (6, 8, 10, 12, 14):
+        for distance in distances:
             if distance > available:
                 break
             hit = crossing(ink, point + direction*distance*along, axis)
@@ -182,3 +182,31 @@ def align_enclosure_base(glyph, members, trace):
         if ends[side, 0] != target[0]:
             glyph['strokes'][bar][2*side] = target[0]
             trace[bar][side] = 'enclosure-upright'
+
+
+def align_ten_top(glyph, members, trace):
+    """Align the start of the descending stroke with the top bar of 天."""
+    if len(members) != 4:
+        return
+    bar, _, stem, _ = members
+    host = np.asarray(glyph['strokes'][bar], dtype=float).reshape(2, 2)
+    point = np.asarray(glyph['strokes'][stem][:2], dtype=float)
+    radius = glyph['radii'][stem][0]
+    if (host[0, 1] != host[1, 1] or not host[0, 0]+12 <= point[0] <= host[1, 0]-12
+            or not .12 <= abs(point[1]-host[0, 1]) <= radius):
+        return
+    if (2*stem in {int(k) for k in glyph.get('originalPoints', {})}
+            or str(trace[stem][0]).startswith(('reviewed', 'terminal-on', 'square-on'))):
+        return
+    peers = np.delete(np.reshape(glyph['strokes'], (-1, 2)), 2*stem, axis=0)
+    if np.any(np.abs(peers[:, 1]-point[1]) <= .011):
+        return
+    pen = SamplingPen()
+    parse_path(glyph['outline'], pen)
+    ink = InkBoundary([np.asarray(p) for p in pen.paths], find_faces=False)
+    # The stem can overlap the bar as a separate contour. Measure both walls
+    # beyond the stem, then verify its center and the unbroken T in the ink.
+    target = measured_contact(ink, point, radius, host, 1, 1, distances=(10, 12, 14, 16))
+    if target is not None and np.all(np.linalg.norm(peers-target, axis=1) > .12):
+        glyph['strokes'][stem][1] = float(target[1])
+        trace[stem][0] = f'square-on-{bar+1}'
