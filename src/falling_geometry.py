@@ -4,7 +4,7 @@ from fontTools.svgLib.path import parse_path
 
 from alignment import disk_fits
 from containment import InkBoundary
-from geometry import FRAME, SamplingPen, adjacent, column_points, connections, fit_reference, thin
+from geometry import FRAME, SamplingPen, adjacent, column_points, connections, fit_reference, resample, thin
 from winding_mask import winding_mask
 
 
@@ -190,3 +190,61 @@ def fit_automatic_falls(glyph, commands, groups, trace):
         if target is not None and np.linalg.norm(target-start) > radius+.8 and disk_fits(full, target, radius):
             glyph['strokes'][i][:2] = target.tolist()
             trace[i][0] = 'automatic-falling-' + mode
+
+
+def fit_wood_left_tip(glyph, members, trace):
+    """Recover a shortened left sweep when 木 has a distinct, exposed end cap."""
+    if len(members) != 4:
+        return
+    i = members[2]
+    if trace[i][1] != 'tip' or 2*i+1 in {int(k) for k in glyph.get('originalPoints', {})}:
+        return
+    start, end = np.asarray(glyph['strokes'][i], dtype=float).reshape(2, 2)
+    radius = glyph['radii'][i][1]
+    if start[0]-end[0] < 6 or end[1]-start[1] < 6:
+        return
+    pen = SamplingPen()
+    parse_path(glyph['outline'], pen)
+    contours = [np.asarray(path) for path in pen.paths]
+    targets = []
+    for path in contours:
+        vertices = path[:-1]
+        lo, hi = vertices.min(axis=0), vertices.max(axis=0)
+        # The whole contour must run from this stroke's start to the lower left.
+        if (abs(hi[0]-start[0]) > 2*radius+1 or abs(lo[1]-start[1]) > 2*radius+1
+                or end[0] <= lo[0]+radius or end[1] >= hi[1]-radius):
+            continue
+        a, b = vertices[:, 0].argmin(), vertices[:, 1].argmax()
+        chord = vertices[b]-vertices[a]
+        width = np.linalg.norm(chord)
+        if min(chord) < 1 or not 1.7*radius <= width <= 4.5*radius:
+            continue
+        # These two extreme corners bound the bevel at the end of the sweep.
+        # Pick the short arc between them even when it crosses the contour seam.
+        v = np.roll(vertices, -a, axis=0)
+        split = (b-a) % len(v)
+        arcs = (v[:split+1], np.vstack((v[split:], v[0])))
+        lengths = [np.linalg.norm(np.diff(arc, axis=0), axis=1).sum() for arc in arcs]
+        cap = arcs[np.argmin(lengths)]
+        if min(lengths) > 1.12*width:
+            continue
+        mid = resample(cap, np.array([.5]))[0]
+        inward = np.array([chord[1], -chord[0]])/width
+        ink = InkBoundary([path], find_faces=False)
+        if min(ink.room(np.array([start, end]))) < -.1:
+            continue
+        depth = (end-mid) @ inward
+        if depth < 3*radius or abs((end-mid) @ chord/width) > radius:
+            continue
+        full = InkBoundary(contours, find_faces=False)
+        if full.room((mid-inward)[None])[0] >= 0:
+            continue
+        for step in np.arange(radius, 1.75*radius+.01, .25):
+            target = np.round(mid+step*inward, 2)
+            if (np.min(ink.room(np.linspace(target, end, 12))) >= radius+.16
+                    and disk_fits(full, target, radius)):
+                targets.append(target)
+                break
+    if len(targets) == 1:
+        glyph['strokes'][i][2:] = targets[0].tolist()
+        trace[i][1] = 'wood-left-cap'

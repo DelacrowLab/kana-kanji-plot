@@ -9,7 +9,7 @@ from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont
 
 from catalog_data import HERE, load_catalog
-from falling_geometry import FALL_COMPONENTS, fit_automatic_falls
+from falling_geometry import FALL_COMPONENTS, fit_automatic_falls, fit_wood_left_tip
 from joyo import COMPONENTS, SOURCES, read_character
 from kanji import compute_character
 from precompute import Builder, read_json
@@ -73,6 +73,28 @@ class AutomaticFallTests(unittest.TestCase):
             paths, groups = self.reference[c]
             fit_automatic_falls(glyph, paths, groups, trace)
             self.assertEqual(glyph, before, c)
+
+    def test_left_sweep_of_oya_from_font(self):
+        source = read_json(HERE/'education-source.json')
+        paths = source['characters']['親']
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            outline = Builder(font, '親', {'親': paths}).outlines['親']
+            _, glyph, trace = compute_character('親', outline, paths, source['components']['親'])
+        self.assertEqual(trace[7][1], 'wood-left-cap')
+        self.assertEqual(glyph['strokes'][7], [80.77, 133.84, 49.35, 176.77])
+        self.assertEqual(glyph['strokes'], self.glyphs['親']['strokes'])
+
+        # Even with a fresh tip label, the corrected end is already at the cap.
+        members = [5, 6, 7, 8]
+        trace[7][1] = 'tip'
+        before = copy.deepcopy(glyph)
+        fit_wood_left_tip(glyph, members, trace)
+        self.assertEqual(glyph, before)
+        glyph['strokes'][7][2:] = [59.17, 167.15]
+        trace[7][1] = 'reviewed'
+        before = copy.deepcopy(glyph)
+        fit_wood_left_tip(glyph, members, trace)
+        self.assertEqual(glyph, before)
 
     def test_initial_generation_on_unreviewed_reference_shapes(self):
         # Exercise the normal font-to-glyph entry, including group discovery.
