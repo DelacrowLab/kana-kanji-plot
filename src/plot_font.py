@@ -19,7 +19,7 @@ from geometry import FRAME, SkeletonGraph, fit_reference, polygon_area, thin, tr
 from joyo import COMPONENTS, SOURCES, reviewed_strokes
 from kanjivg_source import read_stroke_record
 from jis import apply_reviewed_centers
-from stroke_axis import center_stroke_axes, component_records, falling_end_records
+from stroke_axis import center_stroke_axes, component_records
 from font_components import fit_component_ends
 from car_bamboo import measure_groups
 from kanji import compute_character, winding_parts
@@ -33,19 +33,8 @@ from precompute import Builder, HERE, fit_kana, read_json
 
 
 @lru_cache(maxsize=1)
-def reviewed_marker_sizes():
-    records = read_json(SOURCES / 'jis2-reviewed.json')
-    return {c: record for c, record in records.items() if 'radius' in record}
-
-
-def prepare_reviewed_falling_end(character, glyph, trace):
-    # Some reviewed tips require the catalog's smaller, glyph-wide dot size.
-    size = reviewed_marker_sizes().get(character)
-    if size is None:
-        return
-    ends = falling_end_records().get(character)
-    if ends and ends['outline'] == hashlib.sha256(glyph['outline'].encode()).hexdigest():
-        apply_reviewed_centers(glyph, trace, size)
+def jis_reviews():
+    return {**read_json(SOURCES / 'jis-reviewed.json'), **read_json(SOURCES / 'jis2-reviewed.json')}
 
 
 def font_weight(font, requested):
@@ -296,15 +285,14 @@ def common_reviews():
     return reviewed_strokes()
 
 
-def calibrated_component_points(character, glyph, components, ink, trace):
+def calibrated_component_points(character, glyph, ink, trace, *, members=None):
     record = component_records().get(character)
     if not record or record['outline'] != hashlib.sha256(glyph['outline'].encode()).hexdigest():
         return
-    ids = {i for _, members in components for i in members}
     updates = []
     for n, side, before, after in record['points']:
         i, j = n-1, 2*side
-        if i not in ids:
+        if members is not None and i not in members:
             continue
         current = glyph['strokes'][i][j:j+2]
         if current == after:
@@ -387,13 +375,19 @@ def generate(font, text, weight):
                 names = {name for name, _ in boxes[c]}
                 outline = builder.outlines[c]
                 components = [(name, ids) for name, ids in boxes[c] if name in ('車','竹')]
-                adapt = bool(names & {'冖', '⻖', '⻏', '羊', '車', '竹'}) and not published_shape(c, outline.path)
-                reviewed = None
-                if components and not adapt:
+                # Published JIS landmarks apply only to the exact reviewed outline.
+                review = jis_reviews().get(c, {})
+                adaptable = bool(names & {'冖', '⻖', '⻏', '羊', '車', '竹'})
+                calibrated = (bool(review) or adaptable) and published_shape(c, outline.path)
+                if not calibrated:
+                    review = {}
+                adapt = adaptable and not calibrated
+                reviewed = review.get('strokes')
+                if components and calibrated and not reviewed:
                     ids = {i+1 for _, members in components for i in members}
                     reviewed = {n: points for n, points in common_reviews().get(c, {}).items() if int(n) in ids}
                 _, glyph, trace = compute_character(c, builder.outlines[c], commands[c], boxes[c], reviewed,
-                                                plot_groups=groups[c], use_reviewed_falls=False, defer_axes=True,
+                                                plot_groups=groups[c], use_reviewed_falls=bool(review), defer_axes=True,
                                                 measure_fold=adapt and bool(names & {'⻖', '⻏'}))
             else:
                 glyph = fit_kana(builder, c, reviewed=False)
@@ -401,7 +395,7 @@ def generate(font, text, weight):
                 raise ValueError('筆順原本と点数が一致しません')
             ink = InkBoundary(builder.outlines[c].contours, find_faces=False)
             if c in boxes:
-                prepare_reviewed_falling_end(c, glyph, trace)
+                apply_reviewed_centers(glyph, trace, review)
                 original = np.reshape(glyph['strokes'], (-1, 2)).copy()
                 if adapt and names & {'冖', '羊'}:
                     fit_component_ends(outline.contours, boxes[c], types[c], glyph, trace, ink)
@@ -420,8 +414,11 @@ def generate(font, text, weight):
                 center_stroke_axes(glyph, commands[c], trace, locked=fitted, character=c)
                 if components and adapt:
                     fit_car_bamboo(glyph, outline.contours, commands[c], types[c], boxes[c], trace, ink)
+                elif review:
+                    calibrated_component_points(c, glyph, ink, trace)
                 elif components:
-                    calibrated_component_points(c, glyph, components, ink, trace)
+                    members = {i for _, ids in components for i in ids}
+                    calibrated_component_points(c, glyph, ink, trace, members=members)
                 issues = review_fit(c, builder.outlines[c], commands[c], types[c], boxes[c],
                                     glyph, trace, ink, fitted)
                 if issues:

@@ -93,6 +93,19 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_cli_replays_jis_stroke_and_component_reviews_in_order(self):
+        expected = load_catalog(HERE / 'combined.json')['glyphs']
+        strokes = {'葦': [9, 10], '譬': [14], '覊': [12, 13, 14, 19, 20],
+                   '倆': [8, 10], '敦': [12]}
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            generated = generate(font, ''.join(strokes), 400)['glyphs']
+        for character, numbers in strokes.items():
+            with self.subTest(character=character):
+                for number in numbers:
+                    self.assertEqual(generated[character]['strokes'][number-1],
+                                     expected[character]['strokes'][number-1])
+        self.assertEqual(generated['倆']['radii'], expected['倆']['radii'])
+
     def test_noto_car_repairs_match_published_coordinates(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             glyphs = generate(font, '輝揮輩筆', 400)['glyphs']
