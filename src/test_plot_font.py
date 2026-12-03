@@ -91,6 +91,16 @@ class CustomFontTests(unittest.TestCase):
         center_stem_entrance(glyph, 0, mask, ink)
         self.assertEqual(glyph['strokes'][0], [96,53,96,105])
 
+    def test_combining_kana_preserve_compatibility_kanji(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            expected = generate(font, 'がぱ神ガパが', 400)
+            actual = generate(font, 'か\u3099は\u309a神カ\u3099ハ\u309aが', 400)
+            self.assertEqual(actual, expected)
+            self.assertEqual(actual['text'], 'がぱ神ガパが')
+            self.assertIn('神', actual['glyphs'])
+            with self.assertRaisesRegex(ValueError, '筆順原本'):
+                generate(font, '\u3099', 400)
+
     def test_missing_input_and_weight_range(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             with self.assertRaisesRegex(ValueError, '筆順原本'):

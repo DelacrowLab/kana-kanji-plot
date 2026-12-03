@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import unicodedata
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -148,6 +149,8 @@ def generate(font, text, weight):
     kana = read_json(HERE / 'stroke-source.json')
     commit = kana['commit']
     cmap = font.getBestCmap() or {}
+    # NFC on the whole string would also fold compatibility kanji such as 神.
+    text = re.sub(r'[ぁ-ゖゝァ-ヺヽ][\u3099\u309a]', lambda m: unicodedata.normalize('NFC', m[0]), text)
     characters = list(dict.fromkeys(text))
     missing = ''.join(c for c in characters if ord(c) not in cmap)
     if missing:
