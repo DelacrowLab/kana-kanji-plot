@@ -210,3 +210,57 @@ def align_ten_top(glyph, members, trace):
     if target is not None and np.all(np.linalg.norm(peers-target, axis=1) > .12):
         glyph['strokes'][stem][1] = float(target[1])
         trace[stem][0] = f'square-on-{bar+1}'
+
+
+def align_see_base(glyph, members, trace):
+    """Measure the bottom band of 見 and align its corners and both leg starts."""
+    if len(members) != 7:
+        return
+    left, right, _, _, bar, sweep, hook = members
+    ends = [(left, 1), (right, 1), (bar, 0), (bar, 1), (sweep, 0), (hook, 0)]
+    points = np.array([glyph['strokes'][i][2*k:2*k+2] for i, k in ends], dtype=float)
+    xs, ys = points.T
+    if (np.ptp(ys) == 0 or np.ptp(ys) > 8 or
+            max(abs(xs[:2]-xs[2:4])) > 2 or not xs[2]+4 < xs[4] < xs[5] < xs[3]-4):
+        return
+
+    from kanji import winding_parts
+
+    pen = SamplingPen()
+    parse_path(glyph['outline'], pen)
+    contours = [np.asarray(p) for p in pen.paths]
+    centers = []
+    for part in winding_parts(contours):
+        # Three counters identify the eye. Measure its separate outline so an
+        # overlapping leg cannot masquerade as the lower wall of the bar.
+        if len(part) != 4:
+            continue
+        frame = InkBoundary(part, find_faces=False)
+        y = (ys[2]+ys[3])/2
+        bands = [crossing(frame, [x, y], 1) for x in np.linspace(xs[4], xs[5], 7)]
+        if any(b is None for b in bands) or np.ptp(bands, axis=0).max() > .2:
+            continue
+        top, bottom = np.mean(bands, axis=0)
+        if 4 <= bottom-top <= 18 and abs(frame.hi[:, 1].max()-bottom) < .2:
+            centers.append((round(float((top+bottom)/2), 2), bottom))
+    if len(centers) != 1:
+        return
+    y, bottom = centers[0]
+    ink = InkBoundary(contours, find_faces=False)
+    for x in xs[4:]:
+        below = np.array([x, bottom+2])
+        leg = crossing(ink, below, 0)
+        if (leg is None or not 3 <= leg[1]-leg[0] <= 22 or abs(np.mean(leg)-x) > 2.5
+                or not joined_in_ink(ink, np.array([x, y]), below, 1)):
+            return
+    for (i, k), (x, old_y) in zip(ends, points):
+        if old_y == y:
+            continue
+        radius = glyph['radii'][i][k]
+        if (str(trace[i][k]).startswith('reviewed') or abs(old_y-y) > radius+.5
+                or not disk_fits(ink, np.array([x, y]), radius, margin=0)):
+            return
+    for (i, k), old_y in zip(ends, ys):
+        if old_y != y:
+            glyph['strokes'][i][2*k+1] = y
+            trace[i][k] = 'see-base'

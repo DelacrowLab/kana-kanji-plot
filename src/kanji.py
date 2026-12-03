@@ -14,7 +14,7 @@ from marker_size import enlarge_markers
 from enclosed_dots import fit_enclosed_dots
 from alignment import align_contacts, disk_fits
 from terminal_contacts import align_terminals
-from square_contacts import align_enclosure_base, align_square_contacts, align_ten_top
+from square_contacts import align_enclosure_base, align_see_base, align_square_contacts, align_ten_top
 from falling_geometry import fit_automatic_falls, fit_wood_left_tip
 from component_axes import align_component_axes
 from upward_hooks import align_upward_hooks
@@ -593,6 +593,8 @@ def finish_plot(c, glyph, commands, groups, audit, *, use_reviewed_falls=True):
             align_ten_top(glyph, strokes, audit)
         elif name == '木':
             fit_wood_left_tip(glyph, strokes, audit)
+        elif name == '見':
+            align_see_base(glyph, strokes, audit)
 
 
 def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups=None, *, use_reviewed_falls=True):

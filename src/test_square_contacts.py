@@ -10,7 +10,7 @@ from containment import InkBoundary
 from joyo import SOURCES, read_character
 from kanji import compute_character
 from precompute import Builder, read_json
-from square_contacts import align_enclosure_base, align_square_contacts, align_ten_top, measured_contact
+from square_contacts import align_enclosure_base, align_see_base, align_square_contacts, align_ten_top, measured_contact
 
 
 class SquareContactTests(unittest.TestCase):
@@ -84,6 +84,36 @@ class SquareContactTests(unittest.TestCase):
                 expected = copy.deepcopy(before)
                 align_ten_top(before, range(4), trace)
                 self.assertEqual(before, expected)
+
+    def test_eye_base_and_both_legs_from_font(self):
+        catalog = load_catalog(HERE/'combined.json')['glyphs']
+        source = read_json(HERE/'education-source.json')
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            for c, first, y in [('見', 0, 135.67), ('親', 9, 139.12)]:
+                with self.subTest(character=c):
+                    paths = source['characters'][c]
+                    outline = Builder(font, c, {c: paths}).outlines[c]
+                    _, glyph, trace = compute_character(c, outline, paths, source['components'][c])
+                    strokes = glyph['strokes'][first:first+7]
+                    ys = [strokes[0][3], strokes[1][3], *strokes[4][1::2], strokes[5][1], strokes[6][1]]
+                    self.assertEqual(ys, [y]*6)
+                    self.assertEqual(strokes, catalog[c]['strokes'][first:first+7])
+                    before = copy.deepcopy(glyph)
+                    align_see_base(glyph, range(first, first+7), trace)
+                    self.assertEqual(before, glyph)
+
+    def test_eye_base_preserves_reviewed_points_and_rejects_thin_band(self):
+        catalog = load_catalog(HERE/'combined.json')['glyphs']
+        for c in ('見', '覽'):
+            glyph = copy.deepcopy(catalog[c])
+            members = range(len(glyph['strokes'])-7, len(glyph['strokes']))
+            trace = [['joint', 'joint'] for _ in glyph['strokes']]
+            if c == '見':
+                glyph['strokes'][-2][1] += 1
+                trace[-2][0] = 'reviewed'
+            before = copy.deepcopy(glyph)
+            align_see_base(glyph, members, trace)
+            self.assertEqual(before, glyph, c)
 
     def test_gap_crossing_and_slant(self):
         def rectangle(l, t, r, b):
