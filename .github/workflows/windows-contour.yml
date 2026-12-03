@@ -1,0 +1,56 @@
+name: Windows contour check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'native/**'
+      - 'src/**.py'
+      - 'src/requirements.txt'
+      - '.github/workflows/windows-contour.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+      PYTHONHASHSEED: '0'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r src/requirements.txt
+      - name: Build local DLL and verify it can be rebuilt
+        run: |
+          python src/build_native.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python src/build_native.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -c "import sys; sys.path.insert(0, 'src'); import native_contour; assert native_contour.LIBRARY is not None"
+      - run: python -m unittest discover -s src
+      - name: Compare the CLI output and elapsed time with both backends
+        run: |
+          $fonts = @('assets/NotoSansJP-VF.ttf')
+          $yu = Join-Path $env:WINDIR 'Fonts/YuGothR.ttc'
+          if (Test-Path $yu) { $fonts += $yu }
+          foreach ($font in $fonts) {
+            $weight = @()
+            if ($font -like '*.ttf') { $weight = @('--weight', '400') }
+            $hashes = @{}
+            foreach ($mode in 'numpy', 'native') {
+              $env:KANA_PLOT_PYTHON_ONLY = if ($mode -eq 'numpy') { '1' } else { '0' }
+              $file = Join-Path $env:RUNNER_TEMP "$mode.json"
+              $timer = [Diagnostics.Stopwatch]::StartNew()
+              python src/plot_font.py --font $font @weight --text 'あがアポ木永字見親買家郡輝筆鬱' --output $file
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              $timer.Stop()
+              $hashes[$mode] = (Get-FileHash $file).Hash
+              Write-Host "$font $mode $($timer.Elapsed.TotalSeconds) s"
+            }
+            if ($hashes.numpy -ne $hashes.native) { throw "CLI output differs for $font" }
+          }

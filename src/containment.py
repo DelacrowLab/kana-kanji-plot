@@ -2,6 +2,8 @@
 
 import numpy as np
 
+import native_contour
+
 
 RADIUS = 4.0
 # Allow for curve flattening, three-decimal SVG paths and export rounding.
@@ -75,6 +77,10 @@ class InkBoundary:
         self.direction = self.v / self.length[:, None]
         self.lo = np.minimum(self.a, self.b)
         self.hi = np.maximum(self.a, self.b)
+        self._index = None
+        self._can_index = (native_contour.LIBRARY is not None and self.a.dtype == np.float64
+                           and bool(len(self.a)) and np.isfinite(self.length2).all()
+                           and (self.length2 > 0).all())
         self.faces = []
         if not find_faces:
             return
@@ -141,6 +147,14 @@ class InkBoundary:
 
     def room(self, points):
         """Signed Euclidean clearance measured against the nearest contour segment."""
+        if (self._can_index and points.dtype == np.float64 and points.ndim == 2
+                and points.shape[1] == 2 and len(points) and np.isfinite(points).all()):
+            if self._index is None:
+                self._index = native_contour.ContourIndex(self)
+            return self._index.room(points)
+        return self._room_numpy(points)
+
+    def _room_numpy(self, points):
         lo, hi = points.min(axis=0), points.max(axis=0)
         nearby = ((self.hi[:, 0] >= lo[0]-12) & (self.lo[:, 0] <= hi[0]+12)
                   & (self.hi[:, 1] >= lo[1]-12) & (self.lo[:, 1] <= hi[1]+12))
