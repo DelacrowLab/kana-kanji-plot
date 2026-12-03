@@ -1,9 +1,20 @@
+import copy
+import multiprocessing
+import pickle
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
 import native_contour
 from containment import InkBoundary
+
+
+def recompute_room(boundary, points):
+    assert boundary._index is None
+    result = boundary.room(points)
+    assert boundary._index is not None
+    return result
 
 
 @unittest.skipIf(native_contour.LIBRARY is None, 'optional contour accelerator is unavailable')
@@ -26,3 +37,15 @@ class NativeContourTests(unittest.TestCase):
             np.testing.assert_array_equal(actual, expected)
             np.testing.assert_array_equal(np.signbit(actual), np.signbit(expected))
         self.assertIsNotNone(boundary._index)
+
+    def test_copy_and_spawn_build_independent_indexes(self):
+        outline = np.array([(0, 0), (32, 0), (32, 32), (0, 32), (0, 0)], dtype=float)
+        boundary = InkBoundary([outline], find_faces=False)
+        points = np.array([(0, 0), (16, 15), (40, 32)], dtype=float)
+        expected = boundary.room(points)
+        with self.assertRaises(TypeError):
+            pickle.dumps(boundary._index)
+        self.assertIsNone(copy.deepcopy(boundary)._index)
+        with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
+            actual = pool.submit(recompute_room, boundary, points).result(timeout=60)
+        np.testing.assert_array_equal(actual, expected)

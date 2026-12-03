@@ -1,4 +1,6 @@
 """Measure the endpoints selected in the kana review on the exported Noto contours."""
+from decimal import Decimal, ROUND_HALF_DOWN
+
 import numpy as np
 from fontTools.svgLib.path import parse_path
 
@@ -63,6 +65,10 @@ def contact_center(ink, contours, glyph, character, feature, point, axis):
     if len(samples) < 3:
         return None
     positions, centers = np.asarray(samples).T
+    if np.all(centers == centers[0]):
+        # A flat band needs no regression. At exactly half a hundredth keep
+        # the lower reviewed coordinate (e.g. ウ at 84.575 -> 84.57).
+        return float(Decimal(str(float(centers[0]))).quantize(Decimal('0.01'), rounding=ROUND_HALF_DOWN))
     slope, intercept = np.polyfit(positions, centers, 1)
     if np.max(abs(centers - (slope * positions + intercept))) <= 1:
         return intercept

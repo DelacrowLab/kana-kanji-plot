@@ -77,10 +77,7 @@ class InkBoundary:
         self.direction = self.v / self.length[:, None]
         self.lo = np.minimum(self.a, self.b)
         self.hi = np.maximum(self.a, self.b)
-        self._index = None
-        self._can_index = (native_contour.LIBRARY is not None and self.a.dtype == np.float64
-                           and bool(len(self.a)) and np.isfinite(self.length2).all()
-                           and (self.length2 > 0).all())
+        self._reset_index()
         self.faces = []
         if not find_faces:
             return
@@ -104,6 +101,22 @@ class InkBoundary:
                 inside, outside = self.room(np.array([mid+normal, mid-normal]))
                 if inside > 0 and outside < 0:
                     self.faces.append((mid, normal, edge, lengths[i]))
+
+    def _reset_index(self):
+        self._index = None
+        self._can_index = (native_contour.LIBRARY is not None and self.a.dtype == np.float64
+                           and bool(len(self.a)) and np.isfinite(self.length2).all()
+                           and (self.length2 > 0).all())
+
+    def __getstate__(self):
+        # A native pointer has meaning only in the process that allocated it.
+        state = vars(self).copy()
+        del state['_index'], state['_can_index']
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        self._reset_index()
 
     def width_center(self, anchor):
         """Bisect the two facing outline edges in the local stroke cross-section."""

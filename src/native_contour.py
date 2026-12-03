@@ -37,6 +37,9 @@ class ContourIndex:
             raise MemoryError('Could not allocate contour index')
         weakref.finalize(self, LIBRARY.contour_v1_destroy, self.handle)
 
+    def __reduce__(self):
+        raise TypeError('A native contour index belongs to its creating process')
+
     def room(self, points):
         points = np.require(points, dtype=np.float64, requirements=['C', 'A'])
         result = np.empty(len(points), dtype=np.float64)
