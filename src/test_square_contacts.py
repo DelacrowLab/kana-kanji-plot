@@ -10,7 +10,7 @@ from containment import InkBoundary
 from joyo import SOURCES, read_character
 from kanji import compute_character
 from precompute import Builder, read_json
-from square_contacts import align_square_contacts, measured_contact
+from square_contacts import align_enclosure_base, align_square_contacts, measured_contact
 
 
 class SquareContactTests(unittest.TestCase):
@@ -41,6 +41,25 @@ class SquareContactTests(unittest.TestCase):
         self.assertEqual(trace[7][1], 'square-on-9')
         self.assertEqual(glyph['strokes'][7][2], glyph['strokes'][8][0])
         self.assertEqual(glyph['strokes'][8][0], glyph['strokes'][8][2])
+
+    def test_dan_closing_bar_meets_both_uprights(self):
+        source = read_json(HERE/'education-source.json')
+        paths = source['characters']['団']
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            outline = Builder(font, '団', {'団': paths}).outlines['団']
+            _, glyph, trace = compute_character('団', outline, paths, source['components']['団'])
+        left, right = glyph['strokes'][0][2:], glyph['strokes'][1][2:]
+        self.assertEqual(glyph['strokes'][-1], [left[0], 178.95, right[0], 178.95])
+        self.assertEqual((left[1], right[1]), (188.2, 188.2))
+        self.assertEqual(trace[-1][:2], ['enclosure-upright']*2)
+        self.assertEqual(glyph['strokes'], load_catalog(HERE/'combined.json')['glyphs']['団']['strokes'])
+
+        # A host tip off the measured vertical centerline is insufficient evidence.
+        glyph['strokes'][-1] = [57.73, 178.95, 181.93, 178.95]
+        glyph['strokes'][0][2] += 1
+        before = copy.deepcopy(glyph)
+        align_enclosure_base(glyph, [0, 1, 5], trace)
+        self.assertEqual(glyph, before)
 
     def test_gap_crossing_and_slant(self):
         def rectangle(l, t, r, b):

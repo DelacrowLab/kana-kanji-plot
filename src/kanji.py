@@ -14,7 +14,7 @@ from marker_size import enlarge_markers
 from enclosed_dots import fit_enclosed_dots
 from alignment import align_contacts, disk_fits
 from terminal_contacts import align_terminals
-from square_contacts import align_square_contacts
+from square_contacts import align_enclosure_base, align_square_contacts
 from falling_geometry import fit_automatic_falls
 from component_axes import align_component_axes
 from upward_hooks import align_upward_hooks
@@ -586,6 +586,9 @@ def finish_plot(c, glyph, commands, groups, audit, *, use_reviewed_falls=True):
         if name == 'upward-hook':
             align_upward_hooks(glyph, strokes, audit)
     align_component_axes(glyph, groups, audit)
+    for name, strokes in groups:
+        if name == '囗':
+            align_enclosure_base(glyph, strokes, audit)
 
 
 def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups=None, *, use_reviewed_falls=True):

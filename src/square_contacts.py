@@ -131,3 +131,54 @@ def align_square_contacts(glyph, commands, trace):
         i, end = divmod(int(k), 2)
         glyph['strokes'][i][2*end:2*end+2] = target.tolist()
         trace[i][end] = f'square-on-{host+1}'
+
+
+def align_enclosure_base(glyph, members, trace):
+    """Center the closing bar of 囗 on its two straight, protruding uprights."""
+    if len(members) != 3:
+        return
+    left, right, bar = members
+    tips = np.asarray([glyph['strokes'][i][2:] for i in (left, right)])
+    ends = np.asarray(glyph['strokes'][bar], dtype=float).reshape(2, 2)
+    width = ends[1, 0] - ends[0, 0]
+    if width < 32 or abs(ends[0, 1] - ends[1, 1]) > .1:
+        return
+    if np.any(tips[:, 1] - ends[:, 1] < 4) or np.all(tips[:, 0] == ends[:, 0]):
+        return
+    pen = SamplingPen()
+    parse_path(glyph['outline'], pen)
+    ink = InkBoundary([np.asarray(p) for p in pen.paths], find_faces=False)
+    targets = []
+    for side, (point, tip) in enumerate(zip(ends, tips)):
+        radius = glyph['radii'][bar][side]
+        if abs(point[0] - tip[0]) > min(2.5, radius):
+            return
+        inward = 1 if side == 0 else -1
+        bars = [crossing(ink, point + [inward*d, 0], 1) for d in (10, 14)]
+        if any(b is None for b in bars) or np.ptp(bars, axis=0).max() > .2:
+            return
+        top, bottom = bars[0]
+        if not 3 <= bottom-top <= 20 or abs((top+bottom)/2 - point[1]) > .4 or tip[1] < bottom+1:
+            return
+        # Measure above and below the joint, where the closing bar cannot
+        # enlarge the cross-section. Both walls must continue vertically.
+        bands = [crossing(ink, [tip[0], y], 0) for y in (top-2, top-5, bottom+1, tip[1])]
+        if any(b is None for b in bands) or np.ptp(bands, axis=0).max() > .2:
+            return
+        lo, hi = bands[0]
+        if not 3 <= hi-lo <= 20 or abs((lo+hi)/2 - tip[0]) > .1:
+            return
+        target = np.array([tip[0], point[1]])
+        if (not disk_fits(ink, target, radius) or
+                not joined_in_ink(ink, target, point + [inward*10, 0], 0)):
+            return
+        targets.append(target.tolist())
+    locked = {int(k) for k in glyph.get('originalPoints', {})}
+    for side, target in enumerate(targets):
+        if (ends[side, 0] != target[0] and
+                (2*bar + side in locked or str(trace[bar][side]).startswith('reviewed'))):
+            return
+    for side, target in enumerate(targets):
+        if ends[side, 0] != target[0]:
+            glyph['strokes'][bar][2*side] = target[0]
+            trace[bar][side] = 'enclosure-upright'
