@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from containment import InkBoundary, RADIUS
 from marker_size import enlarge_markers
+from component_junctions import align_radical
 from kana_alignment import RULES, align_reviewed_kana
 from stroke_axis import center_stroke_axes
 from joins import stroke_faces
@@ -197,6 +198,8 @@ def fit_kana(builder, character, *, reviewed):
         locked.add(2*(stroke-1) + (side == 'end'))
     center_stroke_axes(glyph, builder.reference[character], locked=locked,
                        reviewed_character=character if reviewed else None, character=character)
+    if character in ('ヒ', 'ビ', 'ピ'):
+        align_radical(glyph, '匕', [0, 1])
     return glyph
 
 

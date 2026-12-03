@@ -90,3 +90,17 @@ def align_contacts(groups, full, points, radii, *, boundaries=None):
         peers=np.flatnonzero(np.linalg.norm(pts-pts[i],axis=1)<.1)
         if any(np.linalg.norm(np.array(out.get(j,pts[j]))-out[i])>.1 for j in peers):out.pop(i)
     return out
+
+
+def preserves_contacts(before, after, radii):
+    """Keep coincident endpoints together and avoid new overlaps between dots."""
+    points = np.asarray(before).reshape(-1, 2)
+    final = np.asarray(after).reshape(-1, 2)
+    radii = np.asarray(radii).ravel()
+    for i in np.flatnonzero(np.any(points != final, axis=1)):
+        old_gap = np.linalg.norm(points - points[i], axis=1)
+        new_gap = np.linalg.norm(final - final[i], axis=1)
+        limit = radii + radii[i]
+        if np.any(((old_gap >= limit) & (new_gap < limit)) | ((old_gap == 0) & (new_gap != 0))):
+            return False
+    return True

@@ -17,6 +17,7 @@ from font_components import folded_arm
 from alignment import align_contacts, disk_fits
 from stroke_axis import center_stroke_axes
 from terminal_contacts import align_terminals
+from component_junctions import align_radical
 from square_contacts import align_enclosure_base, align_see_base, align_square_contacts, align_ten_top
 from falling_geometry import fit_automatic_falls, fit_wood_left_tip
 from component_axes import align_component_axes
@@ -600,7 +601,9 @@ def finish_plot(c, glyph, commands, groups, audit, *, use_reviewed_falls=True):
             align_upward_hooks(glyph, strokes, audit)
     align_component_axes(glyph, groups, audit)
     for name, strokes in groups:
-        if name == '囗':
+        if name in ('匕', '礻', '衤'):
+            align_radical(glyph, name, strokes, audit, commands)
+        elif name in ('囗', '口'):
             align_enclosure_base(glyph, strokes, audit)
         elif name == '天':
             align_ten_top(glyph, strokes, audit)

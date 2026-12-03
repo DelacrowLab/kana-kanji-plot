@@ -2,7 +2,7 @@
 import numpy as np
 from fontTools.svgLib.path import parse_path
 
-from alignment import crossing, disk_fits
+from alignment import crossing, disk_fits, preserves_contacts
 from containment import InkBoundary
 from geometry import SamplingPen, fit_reference, resample
 
@@ -158,7 +158,7 @@ def align_enclosure_base(glyph, members, trace):
         if any(b is None for b in bars) or np.ptp(bars, axis=0).max() > .2:
             return
         top, bottom = bars[0]
-        if not 3 <= bottom-top <= 20 or abs((top+bottom)/2 - point[1]) > .4 or tip[1] < bottom+1:
+        if not 3 <= bottom-top <= 20 or abs((top+bottom)/2 - point[1]) > .4 or tip[1] < bottom+.25:
             return
         # Measure above and below the joint, where the closing bar cannot
         # enlarge the cross-section. Both walls must continue vertically.
@@ -178,6 +178,10 @@ def align_enclosure_base(glyph, members, trace):
         if (ends[side, 0] != target[0] and
                 (2*bar + side in locked or str(trace[bar][side]).startswith('reviewed'))):
             return
+    final = np.array(glyph['strokes'], dtype=float)
+    final[bar] = np.ravel(targets)
+    if not preserves_contacts(glyph['strokes'], final, glyph['radii']):
+        return
     for side, target in enumerate(targets):
         if ends[side, 0] != target[0]:
             glyph['strokes'][bar][2*side] = target[0]
