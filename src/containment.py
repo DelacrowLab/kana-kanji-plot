@@ -161,10 +161,12 @@ class InkBoundary:
     def room(self, points):
         """Signed Euclidean clearance measured against the nearest contour segment."""
         if (self._can_index and points.dtype == np.float64 and points.ndim == 2
-                and points.shape[1] == 2 and len(points) and np.isfinite(points).all()):
+                and points.shape[1] == 2 and len(points)):
             if self._index is None:
                 self._index = native_contour.ContourIndex(self)
-            return self._index.room(points)
+            result = self._index.room(points)
+            if result is not None:
+                return result
         return self._room_numpy(points)
 
     def _room_numpy(self, points):

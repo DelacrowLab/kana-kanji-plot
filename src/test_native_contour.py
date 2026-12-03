@@ -43,6 +43,8 @@ class NativeContourTests(unittest.TestCase):
         boundary = InkBoundary([outline], find_faces=False)
         points = np.array([(0, 0), (16, 15), (40, 32)], dtype=float)
         expected = boundary.room(points)
+        with self.assertRaises(ValueError):
+            boundary._index.room(np.zeros((2, 1)))
         with self.assertRaises(TypeError):
             pickle.dumps(boundary._index)
         self.assertIsNone(copy.deepcopy(boundary)._index)
