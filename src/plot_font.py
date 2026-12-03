@@ -225,7 +225,7 @@ def generate(font, text, weight):
             if c in boxes:
                 current = np.reshape(glyph['strokes'], (-1, 2))
                 fitted = np.flatnonzero(np.any(current != original, axis=1))
-                center_stroke_axes(glyph, commands[c], trace, locked=fitted)
+                center_stroke_axes(glyph, commands[c], trace, locked=fitted, character=c)
             radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))
             for i, (stroke, pair) in enumerate(zip(glyph['strokes'], radii), 1):
                 for xy, radius in zip(np.reshape(stroke, (2, 2)), pair):

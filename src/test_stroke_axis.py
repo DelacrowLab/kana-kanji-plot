@@ -30,18 +30,35 @@ class StrokeAxisTests(unittest.TestCase):
 
     def test_initial_font_generation_matches_published_tips(self):
         with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
-            glyphs = generate(font, 'ハ布玖', 400)['glyphs']
+            glyphs = generate(font, 'ハ布玖疏', 400)['glyphs']
         for c, stroke, expected in [('ハ', 0, [59.15, 170.74]), ('布', 0, [51.79, 140.12]),
-                                    ('玖', 4, [105.37, 118.5])]:
+                                    ('玖', 4, [105.37, 118.5]), ('疏', 9, [98.35, 189.52])]:
             with self.subTest(character=c):
                 self.assertEqual(glyphs[c]['strokes'][stroke][2:], expected)
                 self.assertEqual(self.catalog[c]['strokes'][stroke][2:], expected)
+
+    def test_reviewed_center_requires_the_same_input_geometry(self):
+        original = copy.deepcopy(self.catalog['探'])
+        original['strokes'][5][:2] = [130.93, 73.27]
+        for change in ('none', 'lock', 'radius', 'outline', 'position'):
+            with self.subTest(change=change):
+                glyph = copy.deepcopy(original)
+                if change == 'radius':
+                    glyph['radii'][5][0] -= .1
+                elif change == 'outline':
+                    glyph['outline'] += ' '
+                elif change == 'position':
+                    glyph['strokes'][5][0] += .01
+                before = glyph['strokes'][5][:2]
+                center_stroke_axes(glyph, self.paths['探'], character='探',
+                                   locked=[10] if change == 'lock' else [])
+                self.assertEqual(glyph['strokes'][5][:2],
+                                 [130.58, 73.27] if change == 'none' else before)
 
     def test_independent_raster_measurement_can_veto_a_move(self):
         # The trial found a vector proposal for each of these. On the complete
         # rendered glyph, the side walls were ambiguous or the residual too high.
         for c, index, side, old in [('激', 12, 1, [140.38, 112.88]),
-                                    ('探', 5, 0, [130.93, 73.27]),
                                     ('酸', 9, 1, [116.0, 115.0])]:
             with self.subTest(character=c):
                 glyph = copy.deepcopy(self.catalog[c])
