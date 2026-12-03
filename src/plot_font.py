@@ -20,6 +20,7 @@ from joyo import COMPONENTS, SOURCES
 from kanjivg_source import read_stroke_record
 from jis import apply_reviewed_centers
 from stroke_axis import center_stroke_axes, falling_end_records
+from font_components import fit_component_ends
 from kanji import compute_character, winding_parts
 from marker_counts import inspect_markers
 from winding_mask import winding_mask
@@ -215,6 +216,11 @@ def published_outlines():
     return hashes
 
 
+def published_shape(character, outline):
+    return (character in published_kanji() and
+            published_outlines().get(character) == hashlib.sha256(outline.encode()).digest())
+
+
 def introduces_overlap(before, after, radii):
     a, b = np.triu_indices(radii.size, 1)
     points = np.asarray(before).reshape(-1, 2)
@@ -236,8 +242,7 @@ def review_fit(character, outline, commands, types, boxes, glyph, trace, ink, lo
             and trace[i][1] in ('face', 'tip', 'projected', 'stroke-axis')]
     if not (paired or ends):
         return issues
-    if (character in published_kanji() and
-            published_outlines().get(character) == hashlib.sha256(glyph['outline'].encode()).digest()):
+    if published_shape(character, glyph['outline']):
         return issues
     contours = outline.contours
     paths = fit_reference(commands, contours)
@@ -305,7 +310,7 @@ def generate(font, text, weight):
                     commands[base] = kana['characters'][base]
             else:
                 try:
-                    commands[c], types[c], boxes[c] = read_stroke_record(archive, commit, c, COMPONENTS | {'冖'})
+                    commands[c], types[c], boxes[c] = read_stroke_record(archive, commit, c, COMPONENTS | {'冖', '羊'})
                 except KeyError:
                     missing_sources.append(c)
                     continue
@@ -317,8 +322,12 @@ def generate(font, text, weight):
     for c in characters:
         try:
             if c in boxes:
+                names = {name for name, _ in boxes[c]}
+                outline = builder.outlines[c]
+                adapt = bool(names & {'冖', '⻖', '⻏', '羊'}) and not published_shape(c, outline.path)
                 _, glyph, trace = compute_character(c, builder.outlines[c], commands[c], boxes[c],
-                                                plot_groups=groups[c], use_reviewed_falls=False, defer_axes=True)
+                                                plot_groups=groups[c], use_reviewed_falls=False, defer_axes=True,
+                                                measure_fold=adapt and bool(names & {'⻖', '⻏'}))
             else:
                 glyph = fit_kana(builder, c, reviewed=False)
             if inspect_markers(c, glyph)['points'] != 2*len(commands[c]):
@@ -327,6 +336,8 @@ def generate(font, text, weight):
             if c in boxes:
                 prepare_reviewed_falling_end(c, glyph, trace)
                 original = np.reshape(glyph['strokes'], (-1, 2)).copy()
+                if adapt and names & {'冖', '羊'}:
+                    fit_component_ends(outline.contours, boxes[c], types[c], glyph, trace, ink)
             if c in ('人', '心'):
                 mask = winding_mask(builder.outlines[c].contours, FRAME, 1)
                 center_stem_entrance(glyph, 0 if c == '人' else 1, mask, ink)

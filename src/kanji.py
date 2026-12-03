@@ -1,4 +1,4 @@
-"""Match elementary-school KanjiVG strokes to oriented features of Noto Sans JP contours."""
+"""Match KanjiVG strokes to oriented features of a font outline."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -13,6 +13,7 @@ from fontTools.ttLib import TTFont
 from containment import InkBoundary
 from marker_size import enlarge_markers
 from enclosed_dots import fit_enclosed_dots
+from font_components import folded_arm
 from alignment import align_contacts, disk_fits
 from stroke_axis import center_stroke_axes
 from terminal_contacts import align_terminals
@@ -364,7 +365,7 @@ def fit_enclosures(paths, boxes, clouds):
     return paths
 
 
-def split_curved_sides(paths, elements, selected, clouds):
+def split_curved_sides(paths, elements, selected, clouds, mask=None):
     # The two strokes of the side radical meet at the inward bend of its
     # curved outline. Locate the reversal of its centerline along the y axis.
     for element,indices in elements:
@@ -373,6 +374,16 @@ def split_curved_sides(paths, elements, selected, clouds):
         target=(paths[a][-1]+paths[b][0])/2
         if np.linalg.norm(paths[a][-1]-paths[b][0])>10: continue
         owner=selected[b][1].owner
+        if mask is not None:
+            stem = [tip.point for tip in selected[indices[2]][:2]]
+            turn = folded_arm(mask, target, stem)
+            if turn is not None:
+                bend = Tip(turn, np.zeros(2), 'bend', owner)
+                first, _, cost = selected[a]
+                selected[a] = (first, bend, cost)
+                _, last, cost = selected[b]
+                selected[b] = (bend, last, cost)
+                continue
         cloud=clouds[owner]
         y0,y1=int(cloud[:,1].min()),int(cloud[:,1].max())
         if y1-y0<34: continue
@@ -423,7 +434,7 @@ def fit_roof_turns(elements, tips, boundary, points, radii, audit):
             audit[right][1] = 'roof-cap'
 
 
-def calculate(contours, commands, boxes=(), reviewed=None):
+def calculate(contours, commands, boxes=(), reviewed=None, *, measure_fold=False):
     groups=winding_parts(contours)
     tips,clouds=[],[]
     boundaries = [InkBoundary(group) for group in groups]
@@ -434,7 +445,7 @@ def calculate(contours, commands, boxes=(), reviewed=None):
     paths=fit_reference(commands,contours)
     paths=fit_enclosures(paths,boxes,clouds)
     selected=match(paths,tips,clouds,groups,boxes)
-    split_curved_sides(paths,boxes,selected,clouds)
+    split_curved_sides(paths,boxes,selected,clouds, winding_mask(contours, FRAME, 1) if measure_fold else None)
     boundary=InkBoundary(contours)
     used={tip.owner for f,l,_ in selected for tip in (f,l)}
     # A short unclaimed contour may be the horizontal lead-in of a long
@@ -599,9 +610,9 @@ def finish_plot(c, glyph, commands, groups, audit, *, use_reviewed_falls=True):
             align_see_base(glyph, strokes, audit)
 
 
-def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups=None, *, use_reviewed_falls=True, defer_axes=False):
+def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups=None, *, use_reviewed_falls=True, defer_axes=False, measure_fold=False):
     try:
-        strokes,radii,audit,original = calculate(outline.contours, commands, boxes, reviewed)
+        strokes,radii,audit,original = calculate(outline.contours, commands, boxes, reviewed, measure_fold=measure_fold)
     except Exception as exc:
         raise RuntimeError(f'Failed to match {c}') from exc
     glyph = {'outline':outline.path, 'strokes':strokes, 'radii':radii}
