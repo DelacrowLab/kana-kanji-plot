@@ -382,7 +382,8 @@
     function normalizeInput(text) {
       const trimmed = text.trim();
       const fullWidth = trimmed.replace(/[\uFF66-\uFF9F]+/gu, part => part.normalize('NFKC'));
-      return fullWidth.normalize('NFC').replace(/[叱剥填頬]/gu, ch => DATA.glyphs[ch] ? ch : inputAliases[ch]);
+      const composed = fullWidth.replace(/[ぁ-ゖゝァ-ヺヽ][\u3099\u309a]/gu, pair => pair.normalize('NFC'));
+      return composed.replace(/[叱剥填頬]/gu, ch => DATA.glyphs[ch] ? ch : inputAliases[ch]);
     }
 
     function svgNode(name, attrs = {}) {

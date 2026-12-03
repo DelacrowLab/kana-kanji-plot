@@ -145,12 +145,17 @@ def fit_box_end(glyph, mask, ink):
                 return
 
 
+def normalize_kana_input(text):
+    # NFC on the whole string would also fold compatibility kanji such as 神.
+    full_width = re.sub(r'[\uff66-\uff9f]+', lambda m: unicodedata.normalize('NFKC', m[0]), text)
+    return re.sub(r'[ぁ-ゖゝァ-ヺヽ][\u3099\u309a]', lambda m: unicodedata.normalize('NFC', m[0]), full_width)
+
+
 def generate(font, text, weight):
     kana = read_json(HERE / 'stroke-source.json')
     commit = kana['commit']
     cmap = font.getBestCmap() or {}
-    # NFC on the whole string would also fold compatibility kanji such as 神.
-    text = re.sub(r'[ぁ-ゖゝァ-ヺヽ][\u3099\u309a]', lambda m: unicodedata.normalize('NFC', m[0]), text)
+    text = normalize_kana_input(text)
     characters = list(dict.fromkeys(text))
     missing = ''.join(c for c in characters if ord(c) not in cmap)
     if missing:

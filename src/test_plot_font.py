@@ -8,7 +8,7 @@ from fontTools.ttLib import TTFont
 
 from containment import InkBoundary
 from geometry import SamplingPen
-from plot_font import center_stem_entrance, fit_box_end, fit_ei_junctions, font_weight, generate, to_svg
+from plot_font import center_stem_entrance, fit_box_end, fit_ei_junctions, font_weight, generate, normalize_kana_input, to_svg
 from winding_mask import winding_mask
 from precompute import HERE
 
@@ -100,6 +100,11 @@ class CustomFontTests(unittest.TestCase):
             self.assertIn('神', actual['glyphs'])
             with self.assertRaisesRegex(ValueError, '筆順原本'):
                 generate(font, '\u3099', 400)
+
+    def test_width_and_combining_forms_preserve_other_characters(self):
+        for variant in ('ｶﾞﾊﾟ', 'ｶ\u3099ﾊ\u309a', 'カﾞハﾟ'):
+            self.assertEqual(normalize_kana_input('神' + variant + '𠮟'), '神ガパ𠮟')
+        self.assertEqual(normalize_kana_input('ｷｬｰ神Ａ①゛゜'), 'キャー神Ａ①゛゜')
 
     def test_missing_input_and_weight_range(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:

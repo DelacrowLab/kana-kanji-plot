@@ -243,6 +243,16 @@ try {
     assert(meta.textContent === Array.from(data.groups.joyo)[position+1], 'non-BMP navigation failed');
     document.getElementById('prev').click();
     assert(meta.textContent === '𠮟', 'non-BMP backwards navigation failed');
+    for (const c of Object.keys(data.glyphs)) {
+      assert(normalizeInput(c) === c, 'catalog character folded: ' + c);
+    }
+    for (const c of data.groups.hiragana + data.groups.katakana) {
+      assert(normalizeInput(c.normalize('NFD')) === c, 'decomposed kana mismatch: ' + c);
+    }
+    enter('ｶﾞはﾟｷｬｰ');
+    assert(meta.textContent === 'ガぱキャー' && preview.querySelectorAll('path').length === 5, 'mixed-width kana lookup');
+    enter('神');
+    assert(status.textContent.includes('神') && !preview.querySelector('path') && svg.disabled, 'unlisted variant silently substituted');
     enter('叱剥頬');
     assert(meta.textContent === '叱剥頬' && preview.querySelectorAll('path').length === 3, 'input variants failed');
     chooseGroup('grade6');
