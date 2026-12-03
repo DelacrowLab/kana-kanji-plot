@@ -196,7 +196,7 @@ def fit_kana(builder, character, *, reviewed):
         stroke, side, _ = RULES[character]
         locked.add(2*(stroke-1) + (side == 'end'))
     center_stroke_axes(glyph, builder.reference[character], locked=locked,
-                       reviewed_character=character if reviewed else None)
+                       reviewed_character=character if reviewed else None, character=character)
     return glyph
 
 

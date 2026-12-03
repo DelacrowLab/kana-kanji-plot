@@ -37,6 +37,15 @@ class StrokeAxisTests(unittest.TestCase):
                 self.assertEqual(glyphs[c]['strokes'][stroke][2:], expected)
                 self.assertEqual(self.catalog[c]['strokes'][stroke][2:], expected)
 
+    def test_reviewed_falling_ends_include_kana_and_multiple_strokes(self):
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            result = generate(font, 'い火返', 400)['glyphs']
+        for c, number, point in [('い', 2, [178.75, 147.02]), ('火', 4, [186.48, 187.81]),
+                                 ('返', 4, [187.83, 165.84]), ('返', 7, [190.26, 185.36])]:
+            with self.subTest(character=c, stroke=number):
+                self.assertEqual(result[c]['strokes'][number-1][2:], point)
+                self.assertEqual(self.catalog[c]['strokes'][number-1][2:], point)
+
     def test_reviewed_center_requires_the_same_input_geometry(self):
         original = copy.deepcopy(self.catalog['探'])
         original['strokes'][5][:2] = [130.93, 73.27]

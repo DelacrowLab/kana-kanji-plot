@@ -25,6 +25,11 @@ def axis_records():
     return json.loads(COMPONENT_REVIEW.with_name('axis-reviewed.json').read_text('utf8'))
 
 
+@lru_cache(maxsize=1)
+def falling_end_records():
+    return json.loads(COMPONENT_REVIEW.with_name('right-falling-ends.json').read_text('utf8'))
+
+
 def normal(direction):
     return np.array([-direction[1], direction[0]])
 
@@ -120,8 +125,10 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
     radii = np.asarray(glyph.get('radii', np.full(len(points), RADIUS))).ravel()
     protected = set(locked) | {int(k) for k in glyph.get('originalPoints', {})}
     record = component_records().get(reviewed_character) if reviewed_character else None
-    axis = axis_records().get(reviewed_character or character)
-    digest = hashlib.sha256(glyph['outline'].encode()).hexdigest() if record or axis else None
+    key = reviewed_character or character
+    axis = axis_records().get(key)
+    ends = falling_end_records().get(key)
+    digest = hashlib.sha256(glyph['outline'].encode()).hexdigest() if record or axis or ends else None
     if record and record['outline'] == digest:
         protected.update(2*(s-1)+side for s, side, *_ in record['points'])
     # Match the actual exported outline, including its coordinate rounding.
@@ -133,20 +140,6 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
     parts = [(wall, wall.min(0), wall.max(0), InkBoundary([wall], find_faces=False))
              for wall in contours if polygon_area(wall) > 0]
     proposals = {}
-    reviewed_index = None
-    if axis and axis['outline'] == digest and axis['stroke'] <= len(commands):
-        stroke, side = axis['stroke']-1, axis['side']
-        index = 2*stroke + side
-        before, after = axis['before'], axis['after']
-        point = points[index].tolist()
-        if (index not in protected and radii[index] == axis['radius']
-                and point in (before, after)
-                and (trace is None or trace[stroke][side] in ('face', 'tip', 'projected', 'reviewed-axis'))):
-            protected.add(index)
-            target = np.asarray(after)
-            if point == before and disk_fits(full, target, axis['radius']):
-                proposals[index] = target
-                reviewed_index = index
     for index, (point, radius) in enumerate(zip(points, radii)):
         stroke, side = divmod(index, 2)
         if index in protected or (trace is not None and trace[stroke][side] not in ('face', 'tip', 'projected')):
@@ -179,6 +172,30 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         if errors is not None and errors[0]-errors[1] > .15 and errors[1] <= .30:
             proposals[index] = target
 
+    # A reviewed position may refer to the output of the general axis fit.
+    # Resolve both against the same snapshot before checking for overlaps.
+    reviews = [axis] if axis and axis['outline'] == digest else []
+    if ends and ends['outline'] == digest:
+        reviews.extend(ends['points'])
+    reviewed_indices = set()
+    for review in reviews:
+        stroke, side = review['stroke']-1, review['side']
+        index = 2*stroke + side
+        if stroke >= len(commands) or index in protected or radii[index] != review['radius']:
+            continue
+        if trace is not None and trace[stroke][side] not in ('face', 'tip', 'projected', 'reviewed-axis'):
+            continue
+        point = points[index].tolist()
+        before, after = review['before'], review['after']
+        if point == after:
+            proposals.pop(index, None)
+        elif point == before or (index in proposals and proposals[index].tolist() == before):
+            proposals.pop(index, None)
+            target = np.asarray(after)
+            if disk_fits(full, target, radii[index]):
+                proposals[index] = target
+                reviewed_indices.add(index)
+
     # Independent proposals may approach one another. Reject both if their
     # simultaneous application would introduce a new overlap.
     final = points.copy()
@@ -191,4 +208,4 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         stroke, side = divmod(i, 2)
         glyph['strokes'][stroke][2*side:2*side+2] = target.tolist()
         if trace is not None:
-            trace[stroke][side] = 'reviewed-axis' if i == reviewed_index else 'stroke-axis'
+            trace[stroke][side] = 'reviewed-axis' if i in reviewed_indices else 'stroke-axis'
