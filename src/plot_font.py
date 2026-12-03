@@ -16,11 +16,12 @@ from fontTools.ttLib import TTFont, TTLibError
 from alignment import crossing, disk_fits
 from containment import InkBoundary, RADIUS
 from geometry import FRAME, SkeletonGraph, fit_reference, polygon_area, thin, traced_route
-from joyo import COMPONENTS, SOURCES
+from joyo import COMPONENTS, SOURCES, reviewed_strokes
 from kanjivg_source import read_stroke_record
 from jis import apply_reviewed_centers
-from stroke_axis import center_stroke_axes, falling_end_records
+from stroke_axis import center_stroke_axes, component_records, falling_end_records
 from font_components import fit_component_ends
+from car_bamboo import measure_groups
 from kanji import compute_character, winding_parts
 from marker_counts import inspect_markers
 from winding_mask import winding_mask
@@ -112,8 +113,8 @@ def fit_person_branch(glyph, mask, ink):
     raise ValueError('右払いの分岐に点が収まりません')
 
 
-def fit_junction_disk(ink, center, radius):
-    if disk_fits(ink, center, radius):
+def fit_junction_disk(ink, center, radius, margin=.16):
+    if disk_fits(ink, center, radius, margin=margin):
         return center
     # The centerline is pixel-based. Search only the immediate neighborhood
     # of this junction and verify clearance on the actual outline.
@@ -123,7 +124,7 @@ def fit_junction_disk(ink, center, radius):
     lengths = np.linalg.norm(offsets, axis=1)
     nearby = offsets[lengths <= limit]
     candidates = center + nearby
-    safe = ink.room(candidates) >= radius + .16
+    safe = ink.room(candidates) >= radius + margin
     if np.any(safe):
         idx = np.argmin(np.linalg.norm(nearby[safe], axis=1))
         return candidates[safe][idx]
@@ -290,6 +291,67 @@ def review_fit(character, outline, commands, types, boxes, glyph, trace, ink, lo
     return issues
 
 
+@lru_cache(maxsize=1)
+def common_reviews():
+    return reviewed_strokes()
+
+
+def calibrated_component_points(character, glyph, components, ink, trace):
+    record = component_records().get(character)
+    if not record or record['outline'] != hashlib.sha256(glyph['outline'].encode()).hexdigest():
+        return
+    ids = {i for _, members in components for i in members}
+    updates = []
+    for n, side, before, after in record['points']:
+        i, j = n-1, 2*side
+        if i not in ids:
+            continue
+        current = glyph['strokes'][i][j:j+2]
+        if current == after:
+            continue
+        if current != before or not disk_fits(ink, np.array(after), glyph['radii'][i][side], margin=0):
+            return
+        updates.append((i, side, after))
+    for i, side, after in updates:
+        glyph['strokes'][i][2*side:2*side+2] = list(after)
+        trace[i][side] = 'component-end'
+        glyph.get('originalPoints', {}).pop(2*i+side, None)
+
+
+def component_targets(previous, radii, proposal, corners, ink):
+    fitted = previous.copy()
+    for index, point in proposal.items():
+        target = fit_junction_disk(ink, point, radii[index])
+        if target is None:
+            target = fit_junction_disk(ink, point, radii[index], margin=.02)
+        if target is None:
+            return None
+        fitted[index] = np.round(target, 2)
+        if not disk_fits(ink, fitted[index], radii[index], margin=0):
+            return None
+    # Exact common corners within the component are intentional.
+    for i in proposal:
+        gap = np.linalg.norm(fitted-fitted[i], axis=1)
+        old_gap = np.linalg.norm(previous-previous[i], axis=1)
+        new = (old_gap >= radii+radii[i]) & (gap < radii+radii[i])
+        if any(i not in corners or j not in corners or gap[j] > .1 for j in np.flatnonzero(new)):
+            return None
+    return fitted
+
+
+def fit_car_bamboo(glyph, contours, commands, types, components, trace, ink):
+    strokes = glyph['strokes']
+    radii = np.ravel(glyph['radii'])
+    for proposal, corners in measure_groups(glyph, contours, commands, types, components):
+        fitted = component_targets(np.asarray(strokes).reshape(-1, 2), radii, proposal, corners, ink)
+        if fitted is not None:
+            for index in proposal:
+                i, side = divmod(index, 2)
+                strokes[i][2*side:2*side+2] = fitted[index].tolist()
+                trace[i][side] = 'component-end'
+                glyph.get('originalPoints', {}).pop(index, None)
+
+
 def generate(font, text, weight):
     kana = read_json(HERE / 'stroke-source.json')
     commit = kana['commit']
@@ -310,7 +372,7 @@ def generate(font, text, weight):
                     commands[base] = kana['characters'][base]
             else:
                 try:
-                    commands[c], types[c], boxes[c] = read_stroke_record(archive, commit, c, COMPONENTS | {'冖', '羊'})
+                    commands[c], types[c], boxes[c] = read_stroke_record(archive, commit, c, COMPONENTS | {'冖', '羊', '車', '竹'})
                 except KeyError:
                     missing_sources.append(c)
                     continue
@@ -324,8 +386,13 @@ def generate(font, text, weight):
             if c in boxes:
                 names = {name for name, _ in boxes[c]}
                 outline = builder.outlines[c]
-                adapt = bool(names & {'冖', '⻖', '⻏', '羊'}) and not published_shape(c, outline.path)
-                _, glyph, trace = compute_character(c, builder.outlines[c], commands[c], boxes[c],
+                components = [(name, ids) for name, ids in boxes[c] if name in ('車','竹')]
+                adapt = bool(names & {'冖', '⻖', '⻏', '羊', '車', '竹'}) and not published_shape(c, outline.path)
+                reviewed = None
+                if components and not adapt:
+                    ids = {i+1 for _, members in components for i in members}
+                    reviewed = {n: points for n, points in common_reviews().get(c, {}).items() if int(n) in ids}
+                _, glyph, trace = compute_character(c, builder.outlines[c], commands[c], boxes[c], reviewed,
                                                 plot_groups=groups[c], use_reviewed_falls=False, defer_axes=True,
                                                 measure_fold=adapt and bool(names & {'⻖', '⻏'}))
             else:
@@ -351,6 +418,10 @@ def generate(font, text, weight):
                 current = np.reshape(glyph['strokes'], (-1, 2))
                 fitted = np.flatnonzero(np.any(current != original, axis=1))
                 center_stroke_axes(glyph, commands[c], trace, locked=fitted, character=c)
+                if components and adapt:
+                    fit_car_bamboo(glyph, outline.contours, commands[c], types[c], boxes[c], trace, ink)
+                elif components:
+                    calibrated_component_points(c, glyph, components, ink, trace)
                 issues = review_fit(c, builder.outlines[c], commands[c], types[c], boxes[c],
                                     glyph, trace, ink, fitted)
                 if issues:

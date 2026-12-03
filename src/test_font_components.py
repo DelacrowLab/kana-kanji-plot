@@ -8,6 +8,8 @@ import numpy as np
 from fontTools.ttLib import TTCollection, TTFont
 
 from font_components import diagonal_on_bar, folded_arm, roof_end
+from car_bamboo import measure_frame
+from catalog_data import load_catalog
 from containment import InkBoundary
 from plot_font import generate
 from precompute import HERE
@@ -15,6 +17,23 @@ from winding_mask import winding_mask
 
 
 class ComponentGeometryTests(unittest.TestCase):
+    def test_car_frame_requires_four_closed_windows(self):
+        mask = np.zeros((240, 240), dtype=bool)
+        for y in (60, 80, 100, 120, 140):
+            mask[y-3:y+3, 80:141] = True
+        for x in (83, 110, 138):
+            mask[80:121, x-3:x+3] = True
+        mask[51:151, 107:113] = True
+        strokes = np.array([[80,60,140,60],[83,80,83,100],[83,80,138,100],
+                            [83,100,138,100],[83,100,138,100],[80,140,140,140],[110,51,110,151]])
+        reference = strokes.astype(float).reshape(-1,2,2)
+        reference[4,:,1] = 120
+        rows, rails, _, _ = measure_frame(mask, reference, strokes)
+        np.testing.assert_allclose(rows, [80,100,120])
+        np.testing.assert_allclose(rails, [83,110,138])
+        mask[90:94, 79:87] = False
+        self.assertIsNone(measure_frame(mask, reference, strokes))
+
     def test_reversal_belongs_to_curved_arm_at_different_widths(self):
         stem = np.array([[62, 50], [62, 155]])
         for thickness in (4, 8, 12):
@@ -74,6 +93,34 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_noto_car_repairs_match_published_coordinates(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyphs = generate(font, '輝揮輩筆', 400)['glyphs']
+        catalog = load_catalog(HERE/'combined.json')['glyphs']
+        for c, span in [('輝',slice(8,15)), ('揮',slice(5,12)), ('輩',slice(8,15)), ('筆',slice(0,6))]:
+            self.assertEqual(glyphs[c]['strokes'][span], catalog[c]['strokes'][span], c)
+
+    def test_car_rows_and_bamboo_crown_on_installed_fonts(self):
+        fonts = list(installed_test_fonts())
+        if not fonts:
+            self.skipTest('Yu Gothic Regular and Hiragino Kaku Gothic ProN W3 are unavailable')
+        for path, name in fonts:
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
+                glyphs = generate(font, '輝筆', None)['glyphs']
+                car = np.array(glyphs['輝']['strokes'][8:15])
+                self.assertGreater(np.min(np.diff(car[[0,1,3,4,5],1])), 12)
+                np.testing.assert_allclose(car[1,2:], car[4,:2], atol=1)
+                np.testing.assert_allclose(car[2,2:], car[4,2:], atol=1)
+                self.assertGreater(car[4,2]-car[4,0], 50)
+                bar, tip = glyphs['筆']['strokes'][4:6]
+                self.assertLess(abs(tip[1] - np.mean(bar[1::2])), 2)
+                self.assertTrue(bar[0]+5 < tip[0] < bar[2]-5)
+                self.assertTrue(5 < tip[2]-tip[0] < 15)
+                self.assertTrue(10 < tip[3]-tip[1] < 23)
+                self.assertFalse(glyphs['輝'].get('reviewWarnings'))
+                self.assertFalse(glyphs['筆'].get('reviewWarnings'))
+
     def test_wide_slanted_cap_in_variable_font(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             strokes = generate(font, '養', 700)['glyphs']['養']['strokes']

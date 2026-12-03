@@ -339,6 +339,7 @@ class PositionCheck:
                     return
             for side, target in enumerate(expected):
                 self.flag(n, side, target, '竹', 'sloping-tip', 5.3)
+            return np.asarray(expected)
 
     def speech(self, ids):
         s = self.points[ids]
