@@ -1,0 +1,169 @@
+"""Center exposed oblique stroke endpoints across their width in a 240-unit frame."""
+import hashlib
+import json
+from functools import lru_cache
+
+import numpy as np
+from fontTools.svgLib.path import parse_path
+
+from scipy import ndimage
+
+from alignment import disk_fits
+from component_review import SOURCE as COMPONENT_REVIEW
+from containment import InkBoundary, RADIUS
+from geometry import SamplingPen, fit_reference, polygon_area, resample, unit
+from winding_mask import winding_mask
+
+
+@lru_cache(maxsize=1)
+def component_records():
+    return json.loads(COMPONENT_REVIEW.read_text('utf8'))
+
+
+def normal(direction):
+    return np.array([-direction[1], direction[0]])
+
+
+def projected_center(wall, point, direction, radius):
+    """Extrapolate five normal-section midpoints to the tip's original station."""
+    starts, ends = wall[:-1] - point, wall[1:] - point
+    edges = ends - starts
+    left, right = starts @ normal(direction), ends @ normal(direction)
+    cut = (left > 0) != (right > 0)
+    hits = (starts[cut] - edges[cut] * (left[cut] / (right[cut] - left[cut]))[:, None]) @ direction
+    if len(hits) != 2 or not -2.3 * radius <= hits.min() <= -.1 or hits.max() < 3 * radius:
+        return None
+
+    original = direction
+    stations = radius * np.array([1.6, 2.25, 2.9, 3.55, 4.2])
+    for iteration in range(3):
+        across = normal(direction)
+        a, b = starts @ direction, ends @ direction
+        sections = []
+        for station in stations:
+            cut = (a > station) != (b > station)
+            if cut.sum() != 2 or min(abs(unit(e) @ direction) for e in edges[cut]) < .72:
+                return None
+            hits = starts[cut] + edges[cut] * ((station-a[cut]) / (b[cut]-a[cut]))[:, None]
+            offsets = np.sort(hits @ across)
+            if not offsets[0] < 0 < offsets[1]:
+                return None
+            sections.append(offsets)
+        centers = np.mean(sections, axis=1)
+        widths = np.ptp(sections, axis=1)
+        width = np.median(widths)
+        if not 1.6*radius <= width <= 4.5*radius or np.ptp(widths) > .35*width:
+            return None
+        curve = np.polyfit(stations, centers, 2)
+        if np.max(abs(np.polyval(curve, stations) - centers)) > .25:
+            return None
+        if iteration < 2:
+            direction = unit(direction + curve[1]*across)
+            if direction @ original < .82:
+                return None
+    # Dropping the innermost section must leave the extrapolated tip stable.
+    alternate = np.polyfit(stations[:-1], centers[:-1], 2)
+    if abs(curve[1]) > .13 or abs(alternate[-1] - curve[-1]) > .28 or abs(curve[-1]) > min(radius, .33*width):
+        return None
+    return np.round(point + across*curve[-1], 2), direction, width
+
+
+def raster_errors(contours, point, target, direction, radius, width):
+    """Measure side-wall imbalance independently on the rasterized union."""
+    origin = np.floor(point) - 16
+    scale = 8
+    mask = winding_mask([c-origin for c in contours], 32*scale, scale)
+    grad_y, grad_x = np.gradient(ndimage.gaussian_filter(mask.astype(float), scale*.65))
+    yy, xx = np.nonzero(mask ^ ndimage.binary_erosion(mask))
+    coords = origin + (np.column_stack([xx, yy]) + .5)/scale
+    gradients = np.column_stack([grad_x[yy, xx], grad_y[yy, xx]])
+    gradients /= np.maximum(1e-9, np.linalg.norm(gradients, axis=1)[:, None])
+    offsets = coords - point
+    across = normal(direction)
+    estimates = []
+    for cutoff in (.78, .88):
+        sides = []
+        for sign in (-1, 1):
+            valid = ((offsets @ across * sign > 0) & (gradients @ across * sign < -cutoff)
+                     & (abs(offsets @ direction) < .72*radius))
+            edges = coords[valid]
+            if not len(edges):
+                return None
+            distances = np.linalg.norm(edges-point, axis=1)
+            nearest = edges[np.argmin(distances)]
+            if abs((nearest-point) @ direction) > .55*radius or distances.min() > width:
+                return None
+            ray = np.floor((np.linspace(point, nearest, 15)-origin)*scale).astype(int)
+            if not np.all(mask[ray[:, 1], ray[:, 0]]):
+                return None
+            sides.append([distances.min(), np.linalg.norm(edges-target, axis=1).min()])
+        if not .60*width <= sum(side[0] for side in sides) <= 1.4*width:
+            return None
+        estimates.append(abs(np.diff(sides, axis=0)[0])/2)
+    if np.max(abs(estimates[0]-estimates[1])) > .25:
+        return None
+    return estimates[1].round(3)
+
+
+def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_character=None):
+    """Propose on one snapshot, then commit only independently confirmed moves."""
+    points = np.asarray(glyph['strokes'], dtype=float).reshape(-1, 2)
+    radii = np.asarray(glyph.get('radii', np.full(len(points), RADIUS))).ravel()
+    protected = set(locked) | {int(k) for k in glyph.get('originalPoints', {})}
+    record = component_records().get(reviewed_character) if reviewed_character else None
+    if record and record['outline'] == hashlib.sha256(glyph['outline'].encode()).hexdigest():
+        protected.update(2*(s-1)+side for s, side, *_ in record['points'])
+    # Match the actual exported outline, including its coordinate rounding.
+    pen = SamplingPen()
+    parse_path(glyph['outline'], pen)
+    contours = [np.asarray(path) for path in pen.paths]
+    paths = fit_reference(commands, contours)
+    full = InkBoundary(contours, find_faces=False)
+    parts = [(wall, wall.min(0), wall.max(0), InkBoundary([wall], find_faces=False))
+             for wall in contours if polygon_area(wall) > 0]
+    proposals = {}
+    for index, (point, radius) in enumerate(zip(points, radii)):
+        stroke, side = divmod(index, 2)
+        if index in protected or (trace is not None and trace[stroke][side] not in ('face', 'tip', 'projected')):
+            continue
+        peers = np.delete(points, index, axis=0)
+        if np.any(abs(peers-point) < .011) or np.any(np.linalg.norm(peers-point, axis=1) < 2*radius+.5):
+            continue
+        path = paths[stroke][::-1] if side else paths[stroke]
+        length = np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
+        if length < 5*radius or np.linalg.norm(point-path[0]) > 3*radius:
+            continue
+        samples = resample(path, np.array([.5, 1.8, 3.8])*radius/length)
+        direction = unit(samples[2]-samples[0])
+        if min(abs(direction)) < .17 or unit(samples[2]-samples[1]) @ unit(samples[1]-samples[0]) < .8:
+            continue
+        owners = [(wall, ink) for wall, lo, hi, ink in parts
+                  if np.all((lo <= point) & (point <= hi)) and ink.room(point[None])[0] > .05]
+        if len(owners) != 1:
+            continue
+        wall, owner = owners[0]
+        candidate = projected_center(wall, point, direction, radius)
+        if candidate is None:
+            continue
+        target, direction, width = candidate
+        if (np.linalg.norm(target-point) < .5 or owner.room(target[None])[0] <= 0
+                or np.any(np.linalg.norm(peers-target, axis=1) < 2*radius+.5)
+                or not disk_fits(full, target, radius)):
+            continue
+        errors = raster_errors(contours, point, target, direction, radius, width)
+        if errors is not None and errors[0]-errors[1] > .15 and errors[1] <= .30:
+            proposals[index] = target
+
+    # Independent proposals may approach one another. Reject both if their
+    # simultaneous application would introduce a new overlap.
+    final = points.copy()
+    for i, target in proposals.items():
+        final[i] = target
+    for i, target in proposals.items():
+        was_separate = np.linalg.norm(points-points[i], axis=1) >= radii+radii[i]
+        if np.any(was_separate & (np.linalg.norm(final-target, axis=1) < radii+radii[i])):
+            continue
+        stroke, side = divmod(i, 2)
+        glyph['strokes'][stroke][2*side:2*side+2] = target.tolist()
+        if trace is not None:
+            trace[stroke][side] = 'stroke-axis'

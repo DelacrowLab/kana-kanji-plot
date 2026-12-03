@@ -9,6 +9,7 @@ import numpy as np
 from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont
 from alignment import disk_fits
+from stroke_axis import center_stroke_axes
 from containment import InkBoundary
 from geometry import SamplingPen
 from marker_size import MARGIN
@@ -110,10 +111,11 @@ def main():
         builder = Builder(font, chars, paths)
         fitting_parts = {c: [(name, indices) for name, indices in groups if name != '鹿']
                          for c, groups in parts.items()}
-        for c, glyph, trace in character_records(chars, builder, paths, fitting_parts, args.jobs, reviewed):
+        for c, glyph, trace in character_records(chars, builder, paths, fitting_parts, args.jobs, reviewed, defer_axes=args.level == 2):
             review = reviews.get(c, {})
             if args.level == 2:
                 apply_reviewed_centers(glyph, trace, review)
+                center_stroke_axes(glyph, paths[c], trace, reviewed_character=c)
             validate_glyph(c, glyph, paths[c], parts[c], args.level, review.get('accepted', ()))
             glyphs[c], audit[c] = glyph, trace
     args.output_dir.mkdir(parents=True, exist_ok=True)

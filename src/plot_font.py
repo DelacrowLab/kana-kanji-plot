@@ -15,6 +15,7 @@ from alignment import crossing, disk_fits
 from containment import InkBoundary, RADIUS
 from geometry import FRAME, SkeletonGraph, thin, traced_route
 from joyo import COMPONENTS, SOURCES, read_character
+from stroke_axis import center_stroke_axes
 from kanji import compute_character, winding_parts
 from marker_counts import inspect_markers
 from winding_mask import winding_mask
@@ -203,13 +204,15 @@ def generate(font, text, weight):
     for c in characters:
         try:
             if c in boxes:
-                _, glyph, _ = compute_character(c, builder.outlines[c], commands[c], boxes[c],
-                                                plot_groups=groups[c], use_reviewed_falls=False)
+                _, glyph, trace = compute_character(c, builder.outlines[c], commands[c], boxes[c],
+                                                plot_groups=groups[c], use_reviewed_falls=False, defer_axes=True)
             else:
                 glyph = fit_kana(builder, c, reviewed=False)
             if inspect_markers(c, glyph)['points'] != 2*len(commands[c]):
                 raise ValueError('筆順原本と点数が一致しません')
             ink = InkBoundary(builder.outlines[c].contours, find_faces=False)
+            if c in boxes:
+                original = np.reshape(glyph['strokes'], (-1, 2)).copy()
             if c in ('人', '心'):
                 mask = winding_mask(builder.outlines[c].contours, FRAME, 1)
                 center_stem_entrance(glyph, 0 if c == '人' else 1, mask, ink)
@@ -219,6 +222,10 @@ def generate(font, text, weight):
                 fit_box_end(glyph, winding_mask(builder.outlines[c].contours, FRAME, 1), ink)
             if c == '永':
                 fit_ei_junctions(glyph, builder.outlines[c].contours, ink)
+            if c in boxes:
+                current = np.reshape(glyph['strokes'], (-1, 2))
+                fitted = np.flatnonzero(np.any(current != original, axis=1))
+                center_stroke_axes(glyph, commands[c], trace, locked=fitted)
             radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))
             for i, (stroke, pair) in enumerate(zip(glyph['strokes'], radii), 1):
                 for xy, radius in zip(np.reshape(stroke, (2, 2)), pair):

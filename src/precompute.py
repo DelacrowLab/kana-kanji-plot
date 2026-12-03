@@ -18,7 +18,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from containment import InkBoundary, RADIUS
 from marker_size import enlarge_markers
-from kana_alignment import align_reviewed_kana
+from kana_alignment import RULES, align_reviewed_kana
+from stroke_axis import center_stroke_axes
 from joins import stroke_faces
 from geometry import (FRAME, SamplingPen, bounds, center_on_ink,
                       fit_outline, fit_reference, mask_for, polygon_area, split_diacritic)
@@ -190,6 +191,12 @@ def fit_kana(builder, character, *, reviewed):
         enlarge_markers(glyph)
     if reviewed:
         align_reviewed_kana(character, glyph, builder.audit[character])
+    locked = set()
+    if reviewed and character in RULES:
+        stroke, side, _ = RULES[character]
+        locked.add(2*(stroke-1) + (side == 'end'))
+    center_stroke_axes(glyph, builder.reference[character], locked=locked,
+                       reviewed_character=character if reviewed else None)
     return glyph
 
 

@@ -1,6 +1,7 @@
 """Match elementary-school KanjiVG strokes to oriented features of Noto Sans JP contours."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,7 @@ from containment import InkBoundary
 from marker_size import enlarge_markers
 from enclosed_dots import fit_enclosed_dots
 from alignment import align_contacts, disk_fits
+from stroke_axis import center_stroke_axes
 from terminal_contacts import align_terminals
 from square_contacts import align_enclosure_base, align_see_base, align_square_contacts, align_ten_top
 from falling_geometry import fit_automatic_falls, fit_wood_left_tip
@@ -597,7 +599,7 @@ def finish_plot(c, glyph, commands, groups, audit, *, use_reviewed_falls=True):
             align_see_base(glyph, strokes, audit)
 
 
-def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups=None, *, use_reviewed_falls=True):
+def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups=None, *, use_reviewed_falls=True, defer_axes=False):
     try:
         strokes,radii,audit,original = calculate(outline.contours, commands, boxes, reviewed)
     except Exception as exc:
@@ -612,21 +614,24 @@ def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups
     if plot_groups is None:
         plot_groups = [*boxes, *load_groups([c], {c: commands})[c]]
     finish_plot(c, glyph, commands, plot_groups, audit, use_reviewed_falls=use_reviewed_falls)
+    if not defer_axes:
+        center_stroke_axes(glyph, commands, audit, reviewed_character=c if use_reviewed_falls else None)
     return c, glyph, audit
 
 
-def character_records(chars, builder, commands, boxes, jobs, reviewed=None):
+def character_records(chars, builder, commands, boxes, jobs, reviewed=None, *, defer_axes=False):
     outlines = [builder.outlines[c] for c in chars]
     references = [commands[c] for c in chars]
     elements = [boxes[c] for c in chars]
     landmarks = [(reviewed or {}).get(c) for c in chars]
     metadata = load_groups(chars, commands)
     geometry = [[*boxes[c], *metadata[c]] for c in chars]
+    compute = partial(compute_character, defer_axes=defer_axes)
     if jobs == 1:
-        yield from map(compute_character, chars, outlines, references, elements, landmarks, geometry)
+        yield from map(compute, chars, outlines, references, elements, landmarks, geometry)
     else:
         with ProcessPoolExecutor(max_workers=jobs) as pool:
-            yield from pool.map(compute_character, chars, outlines, references, elements, landmarks, geometry)
+            yield from pool.map(compute, chars, outlines, references, elements, landmarks, geometry)
 
 
 def main():
@@ -655,6 +660,7 @@ def main():
             data['glyphs'][c]=prior['glyphs'][c]
             audit[c]=prior['audit'][c]
             finish_plot(c, data['glyphs'][c], ref['characters'][c], metadata[c], audit[c])
+            center_stroke_axes(data['glyphs'][c], ref['characters'][c], audit[c], reviewed_character=c)
         chars=''.join(ref['groups'][f'grade{i}'] for i in range(2,7))
     builder=Builder(font,chars,ref['characters'])
     for c,glyph,trace in character_records(chars,builder,ref['characters'],ref['components'],args.jobs):
