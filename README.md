@@ -133,3 +133,14 @@ JIS第1水準の追加863字は `python src/jis.py --jobs 4` で、第2水準の
 漢字の学年と配列は文部科学省「小学校学習指導要領」の「学年別漢字配当表」に従っています。[文部科学省のPDF](https://www.mext.go.jp/content/20230120-mxt_kyoiku02-100002604_01.pdf#page=44)
 
 筆順はUlrich Apelと貢献者によるKanjiVGから取得しました。固定コミットは `9b39713b8901dbd8ac7fc69d27935168e3e44553` です。抽出した筆順と派生した端点座標のライセンスはCC BY-SA 3.0です。[KanjiVG原本](https://github.com/KanjiVG/kanjivg/tree/9b39713b8901dbd8ac7fc69d27935168e3e44553) ／ [ライセンス](https://creativecommons.org/licenses/by-sa/3.0/)
+
+### 游ゴシックとヒラギノ角ゴのオフライン表示
+
+HTMLの書体切替には手元のフォントから生成した `font-plots` フォルダを使います。HTMLとこのフォルダを同じ場所に置いてください。次の例はMac版Wordの游ゴシック RegularとmacOSのヒラギノ角ゴ ProN W3を使います。
+
+```sh
+python src/build_font_plots.py yu '/Applications/Microsoft Word.app/Contents/Resources/DFonts/YuGothR.ttc' --face 0
+python src/build_font_plots.py hira /System/Library/Fonts/*角*W3.ttc --face 2
+```
+
+各書体について収録字を一巡し、筆順と輪郭を照合できた字を保存します。生成できなかった字と理由は端末に表示します。フォントや生成した字形の利用・配布には各書体の利用条件が適用されます。

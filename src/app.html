@@ -83,6 +83,7 @@
     .background span { display: grid; place-content: center; min-height: 44px; border: 1px solid var(--line); }
     .background label:first-child span { border-radius: 2px 0 0 2px; }
     .background label:last-child span { border-radius: 0 2px 2px 0; }
+    .font-choice span { font-size: 13px; white-space: nowrap; }
     .background input:checked + span { background: var(--selected); border-color: #657479; font-weight: 640; }
     .background input:focus-visible + span { outline: 2px solid #3a5766; outline-offset: -3px; }
     .row-group th { position: static; padding: 5px 8px; background: var(--surface); font-weight: 640; }
@@ -110,6 +111,8 @@
       background-image: conic-gradient(#e5e8e7 25%, white 0 50%, #e5e8e7 0 75%, white 0);
       background-size: 20px 20px;
     }
+    #blank { text-align: center; padding: 8px; }
+    #blank button { margin-top: 8px; }
     #preview, #blank { grid-area: 1/1; }
     #preview { width: 100%; height: 100%; display: block; }
     figcaption { text-align: center; margin-top: 12px; }
@@ -261,6 +264,11 @@
     <aside id="tools-slot">
       <section id="inspector" aria-labelledby="settings-title">
         <h2 id="settings-title">表示設定</h2>
+        <fieldset class="background font-choice"><legend>書体</legend>
+          <div><label><input type="radio" name="plot-font" value="noto" checked><span>Noto Sans</span></label>
+          <label><input type="radio" name="plot-font" value="yu"><span>游ゴシック</span></label>
+          <label><input type="radio" name="plot-font" value="hira"><span>ヒラギノ</span></label></div>
+        </fieldset>
         <div class="marks">
           <label><input id="show-letter" type="checkbox" checked>文字</label>
           <label><input id="show-starts" type="checkbox" checked>始点</label>
@@ -317,7 +325,7 @@
     </div>
         <p>教育漢字の学年は文部科学省の<a href="https://www.mext.go.jp/content/20230120-mxt_kyoiku02-100002604_01.pdf#page=44" target="_blank" rel="noopener noreferrer">学年別漢字配当表</a>に従っています。</p>
         <p>常用漢字2,136字、<a href="https://www.jpo.go.jp/system/process/shutugan/pcinfo/make/document/doc_rules/100121338.pdf" target="_blank" rel="noopener noreferrer">JIS第1水準・第2水準</a>をそれぞれ2,965字・3,390字、ひらがな88字、カタカナ93字を収録。重複を除いて計6,540字です。JISの各水準の一覧は区点順です。教育漢字以外の1,110字は文化庁の<a href="https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/joyokanjihyo_sakuin/" target="_blank" rel="noopener noreferrer">常用漢字表の代表音訓索引</a>順です。濁音・半濁音、小書き、旧仮名、繰り返し記号を含みます。</p>
-        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。</p>
+        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。</p>
   </dialog>
   <script type="application/json" id="glyph-data">__GLYPH_DATA__</script>
   <script>
@@ -377,7 +385,38 @@
     let lastAppended = '';
     let activeCharacter = '';
     let composing = false;
+    const fontNames = {noto: 'Noto Sans JP Regular', yu: '游ゴシック Regular', hira: 'ヒラギノ角ゴ ProN W3'};
+    const plots = {yu: new Map(), hira: new Map()};
+    const pendingPlots = new Map();
+    let plotFont = 'noto';
+    let revision = 0;
     let run = layoutRun('');
+
+    window.registerFontPlot = (font, ch, glyph, metrics) => {
+      if (plots[font] && typeof glyph?.outline === 'string' && Array.isArray(glyph.strokes)
+          && Array.isArray(metrics) && metrics.length === 3 && metrics.every(Number.isFinite)) {
+        plots[font].set(ch, {glyph, metrics});
+      }
+    };
+
+    function loadPlot(font, ch) {
+      const file = 'font-plots/' + font + '/' + ch.codePointAt(0).toString(16) + '.js';
+      if (!pendingPlots.has(file)) {
+        const script = document.createElement('script');
+        const loading = new Promise((resolve, reject) => {
+          script.onload = () => plots[font].has(ch) ? resolve() : reject(ch);
+          script.onerror = () => reject(ch);
+          script.src = file;
+          document.head.append(script);
+        }).finally(() => { pendingPlots.delete(file); script.remove(); });
+        pendingPlots.set(file, loading);
+      }
+      return pendingPlots.get(file);
+    }
+
+    function displayedGlyph(ch) {
+      return plotFont === 'noto' ? DATA.glyphs[ch] : plots[plotFont].get(ch).glyph;
+    }
 
     const inputAliases = {叱:'𠮟', 剥:'剝', 填:'塡', 頬:'頰'};
     function normalizeInput(text) {
@@ -402,7 +441,7 @@
       const metrics = DATA.typesetting;
       let pen = 0;
       const items = chars.map(ch => {
-        const [advance, offsetX, offsetY] = metrics.glyphs[ch];
+        const [advance, offsetX, offsetY] = plotFont === 'noto' ? metrics.glyphs[ch] : plots[plotFont].get(ch).metrics;
         const item = {ch, dx: pen + offsetX, dy: offsetY};
         pen += advance;
         return item;
@@ -425,7 +464,7 @@
       const scale = pointPercent() / 100;
       let ordinal = 0;
       run.items.forEach(({ch, dx, dy}, position) => {
-        const glyph = DATA.glyphs[ch];
+        const glyph = displayedGlyph(ch);
         const multiple = run.items.length > 1;
         const transform = multiple ? {transform: `translate(${dx} ${dy})`} : {};
         const suffix = multiple ? '-' + (position + 1) : '';
@@ -451,12 +490,12 @@
 
     function describePreview() {
       saveResult.textContent = '';
-      if (!activeCharacter) {
+      if (!run.items.length) {
         classification.textContent = '';
         pngState.textContent = '表示中の状態';
         return;
       }
-      const total = '全' + run.items.reduce((n, item) => n + DATA.glyphs[item.ch].strokes.length, 0) + '画';
+      const total = '全' + run.items.reduce((n, item) => n + displayedGlyph(item.ch).strokes.length, 0) + '画';
       const current = selectedStroke ? rows.querySelector('button[value="' + selectedStroke + '"]').getAttribute('aria-label') : total;
       const marks = starts.checked && ends.checked ? '始点・終点'
         : starts.checked ? '始点のみ' : ends.checked ? '終点のみ' : '点は非表示';
@@ -475,9 +514,9 @@
       preview.parentElement.style.aspectRatio = run.width + ' / ' + run.height;
       preview.setAttribute('viewBox', `0 0 ${run.width} ${run.height}`);
       preview.replaceChildren();
-      blank.hidden = Boolean(activeCharacter);
-      preview.setAttribute('aria-hidden', String(!activeCharacter));
-      if (!activeCharacter) return;
+      blank.hidden = Boolean(run.items.length);
+      preview.setAttribute('aria-hidden', String(!run.items.length));
+      if (!run.items.length) return;
 
       const { letter, dots, startsLayer, endsLayer } = createLayers(run, selectedStroke);
       if (!starts.checked) startsLayer.setAttribute('display', 'none');
@@ -574,7 +613,7 @@
       rows.replaceChildren();
       let ordinal = 0;
       run.items.forEach(({ch}, position) => {
-        const glyph = DATA.glyphs[ch];
+        const glyph = displayedGlyph(ch);
         const multiple = run.items.length > 1;
         if (multiple) {
           const heading = rows.insertRow();
@@ -634,11 +673,17 @@
         rows.closest('.table-box').scrollTop = 0;
       }
       activeCharacter = valid ? value : '';
-      run = layoutRun(activeCharacter);
+      const current = ++revision;
+      const missing = valid && plotFont !== 'noto'
+        ? [...new Set(chars)].filter(ch => !plots[plotFont].has(ch)) : [];
+      const ready = valid && !missing.length;
+      run = layoutRun(ready ? value : '');
+      blank.textContent = missing.length ? '字形を読み込み中…' : '文字を1字選んでください';
+      document.querySelector('figcaption').textContent = fontNames[plotFont];
       activeGroup = valid ? Object.keys(DATA.groups).find(group => DATA.groups[group].includes(chars[0])) : '';
       activeGroup = jisCollection[activeGroup] ?? activeGroup;
-      exportButton.disabled = !valid;
-      pngButton.disabled = !valid;
+      exportButton.disabled = !ready;
+      pngButton.disabled = !ready;
       input.setAttribute('aria-invalid', String(Boolean(value && !valid)));
       status.classList.toggle('is-error', Boolean(value && !valid));
       metadata.textContent = valid ? value : '字形';
@@ -653,7 +698,7 @@
           chosen.setAttribute('aria-pressed', 'true');
           setCatalogTabStop(chosen);
         }
-        status.textContent = value + 'の始点・終点を表示しました。';
+        status.textContent = ready ? value + 'の始点・終点を表示しました。' : blank.textContent;
         revealSelection();
       } else if (chars.length > MAX_CHARACTERS) {
         status.textContent = `表示できるのは${MAX_CHARACTERS}文字までです。`;
@@ -665,6 +710,25 @@
       updateNavigation();
       showCoordinates();
       updatePreview();
+      if (missing.length) {
+        Promise.all(missing.map(ch => loadPlot(plotFont, ch))).then(() => {
+          if (current !== revision) return;
+          run = layoutRun(value);
+          exportButton.disabled = pngButton.disabled = false;
+          showCoordinates();
+          updatePreview();
+          status.textContent = value + 'の始点・終点を表示しました。';
+        }).catch(ch => {
+          if (current !== revision) return;
+          blank.textContent = fontNames[plotFont] + 'の「' + ch + '」を読み込めませんでした。';
+          status.textContent = blank.textContent;
+          const restore = document.createElement('button');
+          restore.type = 'button';
+          restore.textContent = 'Noto Sansで表示';
+          restore.addEventListener('click', () => document.querySelector('[name="plot-font"][value="noto"]').click());
+          blank.append(document.createElement('br'), restore);
+        });
+      }
     }
 
     function chooseCharacter(character) {
@@ -680,7 +744,7 @@
       const title = svgNode('title');
       title.textContent = `${character}の筆順プロット`;
       const credits = svgNode('metadata');
-      credits.textContent = `Stroke endpoints adapted from KanjiVG, Ulrich Apel and contributors, https://kanjivg.tagaini.net/, CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/. Glyph outline: Noto Sans JP Regular, SIL OFL 1.1.`;
+      credits.textContent = `Stroke endpoints adapted from KanjiVG, Ulrich Apel and contributors, https://kanjivg.tagaini.net/, CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/. Glyph outline: ${fontNames[plotFont]}${plotFont === 'noto' ? ', SIL OFL 1.1' : ''}.`;
       const { letter, dots, startsLayer, endsLayer } = createLayers(layout, visibleOnly ? selectedStroke : 0, letterVisible);
       if (visibleOnly && !starts.checked) startsLayer.remove();
       if (visibleOnly && !ends.checked) endsLayer.remove();
@@ -696,17 +760,17 @@
       return new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml;charset=utf-8' });
     }
 
-    function saveBlob(blob, character, extension) {
+    function saveBlob(blob, character, extension, font = plotFont) {
       const url = URL.createObjectURL(blob);
       const download = document.createElement('a');
       const codepoint = Array.from(character, ch => ch.codePointAt(0).toString(16).toUpperCase()).join('-');
       download.href = url;
-      download.download = `筆順プロット-${character}-U${codepoint}.${extension}`;
+      download.download = `筆順プロット-${character}-U${codepoint}${font === 'noto' ? '' : '-' + fontNames[font]}.${extension}`;
       document.body.append(download);
       download.click();
       download.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      if (activeCharacter === character) saveResult.textContent = `${character}の${extension.toUpperCase()}を書き出しました。`;
+      if (activeCharacter === character && plotFont === font) saveResult.textContent = `${character}の${extension.toUpperCase()}を書き出しました。`;
     }
 
     async function renderPng(svg) {
@@ -775,8 +839,9 @@
     }
 
     async function downloadPng() {
-      if (!activeCharacter || composing) return;
+      if (!run.items.length || composing) return;
       const character = activeCharacter;
+      const font = plotFont;
       try {
         if (pngPair.checked) {
           // Capture both versions before encoding so all other settings are identical.
@@ -786,12 +851,12 @@
             {name: character + '-文字あり.png', png: withLetter},
             {name: character + '-文字なし.png', png: withoutLetter},
           ]);
-          saveBlob(zip, character, 'zip');
+          saveBlob(zip, character, 'zip', font);
         } else {
-          saveBlob(await renderPng(makeExportSvg(character, true)), character, 'png');
+          saveBlob(await renderPng(makeExportSvg(character, true)), character, 'png', font);
         }
       } catch {
-        if (activeCharacter === character) saveResult.textContent = 'PNGを書き出せませんでした。もう一度お試しください。';
+        if (activeCharacter === character && plotFont === font) saveResult.textContent = 'PNGを書き出せませんでした。もう一度お試しください。';
       }
     }
 
@@ -1009,9 +1074,15 @@
       radio.addEventListener('change', () => { saveResult.textContent = ''; });
     }
     pngPair.addEventListener('change', describePreview);
+    for (const radio of document.querySelectorAll('[name="plot-font"]')) {
+      radio.addEventListener('change', () => {
+        plotFont = radio.value;
+        updateCharacter();
+      });
+    }
     pngButton.addEventListener('click', downloadPng);
     exportButton.addEventListener('click', () => {
-      if (activeCharacter && !composing) saveBlob(makeExportSvg(activeCharacter, false), activeCharacter, 'svg');
+      if (run.items.length && !composing) saveBlob(makeExportSvg(activeCharacter, false), activeCharacter, 'svg');
     });
     setCatalog('every');
     updateCharacter();
