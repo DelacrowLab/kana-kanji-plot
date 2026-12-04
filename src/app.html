@@ -83,6 +83,13 @@
     .background span { display: grid; place-content: center; min-height: 44px; border: 1px solid var(--line); }
     .background label:first-child span { border-radius: 2px 0 0 2px; }
     .background label:last-child span { border-radius: 0 2px 2px 0; }
+    @font-face { font-family: PlotNotoLabel; src: url(data:font/woff;base64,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) format("woff"); }
+    @font-face { font-family: PlotYuLabel; src: local("YuGothic-Regular"), url("font-plots/yu/label.woff") format("woff"); }
+    @font-face { font-family: PlotHiraLabel; src: local("HiraKakuProN-W3"), url("font-plots/hira/label.woff") format("woff"); }
+    #font-picker [data-font="noto"] { font-family: PlotNotoLabel, sans-serif; }
+    #font-picker [data-font="yu"] { font-family: PlotYuLabel, "Yu Gothic", sans-serif; }
+    #font-picker [data-font="hira"] { font-family: PlotHiraLabel, "Hiragino Sans", sans-serif; }
+    #font-picker [data-font] { font-weight: 400; font-synthesis: none; }
     #font-picker > label { display: block; font-size: 13px; margin-bottom: 5px; }
     #font-picker button { text-align: left; overflow-wrap: anywhere; }
     #font-picker > button::after { flex-shrink: 0; }
@@ -268,7 +275,7 @@
         <h2 id="settings-title">表示設定</h2>
         <div class="group-picker" id="font-picker">
           <label id="font-label" for="plot-font">書体</label>
-          <button id="plot-font" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="font-options" aria-labelledby="font-label font-current"><span id="font-current">Noto Sans JP Regular</span></button>
+          <button id="plot-font" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="font-options" aria-labelledby="font-label font-current"><span id="font-current" data-font="noto">Noto Sans JP Regular</span></button>
           <div id="font-options" class="picker-options" role="menu" aria-labelledby="font-label" hidden></div>
         </div>
         <div class="marks">
@@ -492,20 +499,21 @@
 
     function describePreview() {
       saveResult.textContent = '';
-      if (!run.items.length) {
+      const characters = Array.from(activeCharacter);
+      if (!characters.length) {
         classification.textContent = '';
         pngState.textContent = '表示中の状態';
         return;
       }
-      const total = '全' + run.items.reduce((n, item) => n + displayedGlyph(item.ch).strokes.length, 0) + '画';
-      const current = selectedStroke ? rows.querySelector('button[value="' + selectedStroke + '"]').getAttribute('aria-label') : total;
+      const total = '全' + characters.reduce((n, ch) => n + DATA.glyphs[ch].strokes.length, 0) + '画';
+      const current = rows.querySelector('button[value="' + selectedStroke + '"]')?.getAttribute('aria-label') ?? total;
       const marks = starts.checked && ends.checked ? '始点・終点'
         : starts.checked ? '始点のみ' : ends.checked ? '終点のみ' : '点は非表示';
-      const title = run.items.length === 1 ? groupNames[activeGroup] : run.items.length + '文字';
+      const title = characters.length === 1 ? groupNames[activeGroup] : characters.length + '文字';
       const summary = [title, current];
       if (!(starts.checked && ends.checked)) summary.push(marks);
       classification.textContent = summary.join('　／　');
-      pngState.textContent = pngPair.checked ? '2枚・ZIP' : current + '・' + marks;
+      pngState.textContent = !run.items.length ? '表示中の状態' : pngPair.checked ? '2枚・ZIP' : current + '・' + marks;
     }
 
     function updatePreview() {
@@ -924,21 +932,45 @@
     });
     document.getElementById('count').textContent = choices.size.toLocaleString('ja-JP') + '字';
     function bindPicker(trigger, menu) {
+      const frames = [{opacity: 0, transform: 'translateY(-4px)'}, {opacity: 1, transform: 'translateY(0)'}];
+      let animation;
+      function expanded() { return trigger.getAttribute('aria-expanded') === 'true'; }
+
+      function transition(show) {
+        if (show === expanded()) return;
+        trigger.setAttribute('aria-expanded', String(show));
+        menu.inert = !show;
+        menu.hidden = false;
+        if (animation && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          animation.reverse();
+          return;
+        }
+        animation?.cancel();
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          menu.hidden = !show;
+          animation = null;
+          return;
+        }
+        animation = menu.animate(frames, {duration: 145, easing: 'ease-out', direction: show ? 'normal' : 'reverse'});
+        animation.onfinish = () => {
+          menu.hidden = !expanded();
+          animation = null;
+        };
+      }
+
       function close(returnFocus = false) {
-        menu.hidden = true;
-        trigger.setAttribute('aria-expanded', 'false');
         if (returnFocus) trigger.focus();
+        transition(false);
       }
 
       function open() {
-        menu.hidden = false;
-        trigger.setAttribute('aria-expanded', 'true');
+        transition(true);
         menu.querySelector('[aria-checked="true"]').focus();
       }
 
       trigger.addEventListener('click', () => {
-        if (menu.hidden) open();
-        else close(true);
+        if (expanded()) close(true);
+        else open();
       });
       trigger.addEventListener('keydown', event => {
         if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
@@ -1084,7 +1116,9 @@
     const closeFonts = bindPicker(document.getElementById('plot-font'), fontOptions);
     function setPlotFont(font) {
       plotFont = font;
-      document.getElementById('font-current').textContent = fontNames[font];
+      const label = document.getElementById('font-current');
+      label.dataset.font = font;
+      label.textContent = fontNames[font];
       for (const option of fontOptions.children) option.setAttribute('aria-checked', String(option.value === font));
       updateCharacter();
     }
@@ -1093,6 +1127,7 @@
       option.type = 'button';
       option.tabIndex = -1;
       option.value = font;
+      option.dataset.font = font;
       option.textContent = name;
       option.setAttribute('role', 'menuitemradio');
       option.setAttribute('aria-checked', String(font === plotFont));

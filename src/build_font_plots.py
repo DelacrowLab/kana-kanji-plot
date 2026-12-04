@@ -47,6 +47,18 @@ def build_batch(task):
     return []
 
 
+def build_font_label(path, index, key, folder):
+    from fontTools import subset
+
+    label = {'yu': '游ゴシック Regular', 'hira': 'ヒラギノ角ゴ ProN W3'}[key]
+    with TTFont(path, fontNumber=index) as font:
+        subsetter = subset.Subsetter()
+        subsetter.populate(text=label)
+        subsetter.subset(font)
+        font.flavor = 'woff'
+        font.save(folder / 'label.woff')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('key', choices=['yu', 'hira'])
@@ -64,6 +76,7 @@ def main():
             parser.error(f'Expected {expected}, selected {actual}. Check --face.')
     target = args.output / args.key
     target.mkdir(parents=True, exist_ok=True)
+    build_font_label(args.font, args.face, args.key, target)
     chars = ''.join(load_catalog(HERE/'combined.json')['glyphs'])
     tasks = [(args.font, args.face, args.key, target, chars[i:i+24]) for i in range(0, len(chars), 24)]
     failures = []

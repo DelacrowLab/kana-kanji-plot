@@ -4,6 +4,7 @@ from catalog_data import load_catalog
 from marker_counts import check_catalog
 
 import argparse
+import base64
 import json
 from pathlib import Path
 
@@ -37,6 +38,12 @@ def main():
         write_position_report(kanji, args.position_report)
     data['typesetting'] = metrics
     template = (HERE/'app.html').read_text(encoding='utf-8')
+    for key in ('yu', 'hira'):
+        relative = f'font-plots/{key}/label.woff'
+        sample = HERE.parent / relative
+        if sample.exists():
+            encoded = base64.b64encode(sample.read_bytes()).decode('ascii')
+            template = template.replace(f'url("{relative}")', f'url("data:font/woff;base64,{encoded}")')
     if template.count('__GLYPH_DATA__') != 1:
         raise ValueError('The HTML template has no unique slot for the data')
     payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
