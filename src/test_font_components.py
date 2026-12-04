@@ -187,6 +187,21 @@ class InstalledFontTests(unittest.TestCase):
                     glyph = generate(face, '跡', None)['glyphs']['跡']
                     self.assertEqual(glyph['strokes'][3][2:], [78.74, 173.42])
 
+    def test_hiragino_exposed_ends_and_close_contact(self):
+        for path, name in installed_test_fonts():
+            if name == 'HiraKakuProN-W3':
+                break
+        else:
+            self.skipTest('Local Hiragino Kaku Gothic ProN W3 unavailable')
+        with TTCollection(path) as collection:
+            font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+            glyphs = generate(font, '接気餐鬱', None)['glyphs']
+        self.assertEqual(glyphs['接']['strokes'][9][2:], [91.34, 188.4])
+        self.assertEqual(glyphs['気']['strokes'][0][2:], [51.07, 96.38])
+        self.assertEqual(glyphs['餐']['strokes'][5][2:], [138.08, 90.74])
+        self.assertEqual(glyphs['鬱']['strokes'][14][2:], [50.63, 127.56])
+        self.assertEqual(glyphs['鬱']['strokes'][15][2:], [186.32, 127.56])
+
     def test_reviewed_gothic_endpoints(self):
         examples = {'YuGothic-Regular': ('観', 3, [49.02, 88.12]),
                     'HiraKakuProN-W3': ('神', 1, [78.43, 49.0])}

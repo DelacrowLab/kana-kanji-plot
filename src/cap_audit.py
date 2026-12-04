@@ -1,7 +1,7 @@
 """Find an endpoint which can advance toward an exposed face at its current radius."""
 import numpy as np
 
-from alignment import disk_fits
+from alignment import crossing, disk_fits
 from containment import InkBoundary
 from falling_depth import exposed_caps
 from geometry import polygon_area, unit
@@ -192,3 +192,45 @@ def cap_findings(rows, paths, contours, radii, ink):
             yield dict(level='review', kind='recessed-exposed-cap', stroke=n+1, side=side,
                        actual=points[i].tolist(), measured=choices[0].tolist(),
                        radius=float(sizes[i]), advance=round(float(np.linalg.norm(choices[0]-points[i])),2))
+
+def roof_cap_findings(rows, roofs, radii, ink):
+    """Measure a short 冖 leg against its exposed bottom, even at a broad join."""
+    points = np.asarray(rows).reshape(-1, 2)
+    for n in sorted({n for ids in roofs if len(ids) == 2 for n in ids}):
+        index = 2*n+1
+        old = points[index]
+        radius = radii[n, 1]
+        original_distances = np.linalg.norm(points-old, axis=1)
+        if np.count_nonzero(original_distances < .5) != 1:
+            continue
+        probes = old + np.array([[-.6, 0], [0, 0], [.6, 0]])*radius
+        vertical = [crossing(ink, point, 1) for point in probes]
+        if any(span is None for span in vertical):
+            continue
+        bottom = np.array([span[1] for span in vertical])
+        room = bottom[1]-old[1]
+        minimum = max(1.5, .4*radius)
+        if np.ptp(bottom) > .4*radius or room-radius < minimum+.035 or room > min(16, 4.5*radius):
+            continue
+        probes[:, 1] = bottom
+        if ink.room(probes+[0, 1]).max() > -.1 or ink.room(probes-[0, .6]).min() < .1:
+            continue
+        furthest = room-radius-.035
+        for advance in np.linspace(furthest, minimum, int(np.ceil((furthest-minimum)/.1))+1):
+            target = old+[0, advance]
+            span = crossing(ink, target, 0)
+            if span is None or not 1.9*radius < span[1]-span[0] < 3.9*radius:
+                continue
+            target[0] = np.mean(span)
+            target = target.round(2)
+            if abs(target[0]-old[0]) > .45*radius:
+                continue
+            distances = np.linalg.norm(points-target, axis=1)
+            overlaps = (distances < radii.ravel()+radius) & (distances < original_distances-.015)
+            if overlaps.any() or not all(disk_fits(ink, p, radius, margin=.012)
+                                         for p in np.linspace(old, target, 16)):
+                continue
+            yield dict(level='review', kind='recessed-exposed-cap', stroke=n+1, side=1,
+                       actual=old.tolist(), measured=target.tolist(), radius=float(radius),
+                       advance=round(float(np.linalg.norm(target-old)), 2))
+            break

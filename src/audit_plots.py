@@ -19,6 +19,7 @@ from fontTools.svgLib.path import parse_path
 
 from alignment import disk_fits
 from branch_audit import branch_findings
+from cap_audit import roof_cap_findings
 from catalog_data import HERE, load_catalog
 from component_audit import component_findings, examples, hook_centers, enclosure_findings
 from containment import InkBoundary, RADIUS
@@ -262,6 +263,9 @@ def inspect(ch, face, glyph, default_radius, deep=False, *, calibrated=True):
     _, _, measured = check_record((ch, dict(glyph, radii=radii.tolist()), commands, types, groups))
     findings.extend(issue('review', 'outline-landmark', **row) for row in measured)
     if deep:
+        known_caps = {(v['stroke'], v['side']) for v in findings if v['kind'] == 'recessed-exposed-cap'}
+        findings.extend(v for v in roof_cap_findings(rows, roofs, radii, ink)
+                        if (v['stroke'], v['side']) not in known_caps)
         findings.extend(detailed_findings(ch, dict(glyph, radii=radii.tolist()), commands))
     for row in findings:
         if row['level'] == 'review' and 'actual' not in row:

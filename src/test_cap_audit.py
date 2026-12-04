@@ -5,12 +5,27 @@ import numpy as np
 from fontTools.svgLib.path import parse_path
 
 from audit_plots import ROOT, bundled, inspect
-from cap_audit import cap_findings
+from cap_audit import cap_findings, roof_cap_findings
 from geometry import SamplingPen
 from containment import InkBoundary
 
 
 class ExposedCapTests(unittest.TestCase):
+    def test_short_roof_legs_and_shared_end(self):
+        # The left leg projects below a broad bar. The right end is shared.
+        wall = np.array([[20, 40], [90, 40], [90, 58], [82, 58],
+                         [82, 49], [28, 49], [28, 58], [20, 58], [20, 40]])
+        ink = InkBoundary([wall], find_faces=False)
+        rows = [[24., 44., 24., 50.], [24., 44., 86., 50.], [86., 50., 86., 54.]]
+        radii = np.full((3, 2), 3.)
+        def findings():
+            return list(roof_cap_findings(rows, [[0, 1]], radii, ink))
+        found, = findings()
+        self.assertEqual((found['stroke'], found['side']), (1, 1))
+        np.testing.assert_allclose(found['measured'], [24., 55.], atol=.05)
+        rows[0][2:] = found['measured']
+        self.assertFalse(findings())
+
     def test_rotated_bar_in_both_writing_directions(self):
         for angle in (0, .37, 1.57):
             axis = np.array([np.cos(angle), np.sin(angle)])
