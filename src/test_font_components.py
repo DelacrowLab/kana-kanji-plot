@@ -187,6 +187,26 @@ class InstalledFontTests(unittest.TestCase):
                     glyph = generate(face, '跡', None)['glyphs']['跡']
                     self.assertEqual(glyph['strokes'][3][2:], [78.74, 173.42])
 
+    def test_yu_gothic_short_dots_and_their_neighbors(self):
+        for path, name in installed_test_fonts():
+            if name == 'YuGothic-Regular':
+                break
+        else:
+            self.skipTest('Local Yu Gothic Regular unavailable')
+        with TTCollection(path) as collection:
+            font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+            glyphs = generate(font, '潟媛', None)['glyphs']
+        kata = glyphs['潟']
+        self.assertTrue(all(pair == [2.91, 2.91] for pair in kata['radii']))
+        self.assertEqual(kata['strokes'][14][:2], [160.09, 144.76])
+        self.assertEqual(kata['strokes'][3][2:], kata['strokes'][4][:2])
+        self.assertLess(kata['strokes'][4][1]+15, kata['strokes'][5][1])
+        hime = glyphs['媛']['strokes']
+        self.assertEqual(hime[5][:2], [140.95, 70.63])
+        self.assertAlmostEqual(hime[6][3], hime[7][1], delta=.5)
+        self.assertAlmostEqual(hime[9][1], hime[7][1], delta=.5)
+        self.assertEqual(hime[10][:2], hime[11][:2])
+
     def test_hiragino_exposed_ends_and_close_contact(self):
         for path, name in installed_test_fonts():
             if name == 'HiraKakuProN-W3':

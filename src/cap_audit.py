@@ -234,3 +234,71 @@ def roof_cap_findings(rows, roofs, radii, ink):
                        actual=old.tolist(), measured=target.tolist(), radius=float(radius),
                        advance=round(float(np.linalg.norm(target-old)), 2))
             break
+
+
+def short_dot_findings(rows, types, contours, radii, ink):
+    """Measure the ends of detached dots in a run, including dots shorter than 3 radii."""
+    dots = np.array([kind.startswith('㇔') for kind in types])
+    if len(dots) < 2:
+        return
+    starts = np.flatnonzero(dots[:-1] & dots[1:])
+    indices = sorted({int(start)+offset for start in starts for offset in range(2)})
+    if not indices:
+        return
+    points = np.array(rows).reshape(-1, 2)
+    for wall in contours:
+        size = np.ptp(wall, axis=0)
+        if size.max() > 46 or polygon_area(wall) <= 0:
+            continue
+        inside = np.all((points >= wall.min(0)) & (points <= wall.max(0)), axis=1)
+        for n in indices:
+            if not inside[2*n:2*n+2].all():
+                continue
+            owner = InkBoundary([wall], find_faces=False)
+            members = np.flatnonzero(inside)
+            members = members[owner.room(points[members]) >= 0]
+            if members.tolist() != [2*n, 2*n+1]:
+                continue
+            start, end = points[members]
+            length = np.linalg.norm(end-start)
+            radius = radii[n, 0]
+            if length < 1.5*radius or radius != radii[n, 1]:
+                continue
+            along = (end-start)/length
+            across = np.array([-along[1], along[0]])
+            origin = (start+end)/2
+            local = (wall-origin) @ np.column_stack((along, across))
+            a, b = local[:-1], local[1:]
+            for side, sign in enumerate((-1, 1)):
+                old = points[2*n+side]
+                tip = (sign*local[:, 0]).max()
+                if tip-radius-length/2 < max(1.5, .4*radius):
+                    continue
+                for depth in np.arange(tip-radius-.02, length/2+1.49, -.12):
+                    cut = (sign*a[:, 0] > depth) != (sign*b[:, 0] > depth)
+                    edge = b[cut]-a[cut]
+                    hits = a[cut, 1]+(sign*depth-a[cut, 0])*edge[:, 1]/edge[:, 0]
+                    if len(hits) != 2 or not 1.95*radius <= np.ptp(hits) <= 4*radius:
+                        continue
+                    if abs(hits.mean()) > .55*radius:
+                        continue
+                    q = (origin+sign*depth*along+hits.mean()*across).round(2)
+                    if owner.room(q[None])[0] < radius+.01:
+                        continue
+                    if depth-length/2 < max(1.5, .4*radius):
+                        break
+                    line = np.linspace(old, q, 21)
+                    if owner.room(line).min() < radius-.012 or not all(
+                            disk_fits(ink, p, radius, margin=0) for p in line):
+                        break
+                    outside = origin+sign*(tip+.5)*along+hits.mean()*across
+                    if ink.room(outside[None])[0] >= -.1:
+                        break
+                    distances = np.linalg.norm(points-q, axis=1)
+                    overlaps = ((distances < radii.ravel()+radius-.005)
+                                & (distances < np.linalg.norm(points-old, axis=1)-.01))
+                    if not overlaps.any():
+                        yield dict(level='review', kind='recessed-exposed-cap', stroke=n+1,
+                                   side=side, actual=old.tolist(), measured=q.tolist(),
+                                   radius=float(radius), advance=round(float(np.linalg.norm(q-old)), 2))
+                    break

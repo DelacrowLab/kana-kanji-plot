@@ -5,12 +5,26 @@ import numpy as np
 from fontTools.svgLib.path import parse_path
 
 from audit_plots import ROOT, bundled, inspect
-from cap_audit import cap_findings, roof_cap_findings
+from cap_audit import cap_findings, roof_cap_findings, short_dot_findings
 from geometry import SamplingPen
 from containment import InkBoundary
 
 
 class ExposedCapTests(unittest.TestCase):
+    def test_short_detached_dot_pair(self):
+        wall = np.array([[10., 10.], [17., 10.], [17., 32.], [10., 32.], [10., 10.]])
+        contours = [wall, wall+[18, 0]]
+        rows = [[13.5, 19., 13.5, 28.9], [31.5, 13.1, 31.5, 28.9]]
+        ink = InkBoundary(contours, find_faces=False)
+        def findings(types):
+            return list(short_dot_findings(rows, types, contours, np.full((2, 2), 3.), ink))
+        self.assertFalse(findings(['㇔', '㇑']))
+        finding, = findings(['㇔', '㇔'])
+        self.assertEqual((finding['stroke'], finding['side']), (1, 0))
+        np.testing.assert_allclose(finding['measured'], [13.5, 13.], atol=.15)
+        rows[0][:2] = finding['measured']
+        self.assertFalse(findings(['㇔', '㇔']))
+
     def test_short_roof_legs_and_shared_end(self):
         # The left leg projects below a broad bar. The right end is shared.
         wall = np.array([[20, 40], [90, 40], [90, 58], [82, 58],
