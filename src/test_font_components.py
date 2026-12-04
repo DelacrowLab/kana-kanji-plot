@@ -105,6 +105,10 @@ class InstalledFontTests(unittest.TestCase):
                 font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
                 glyph = generate(font, character, None)['glyphs'][character]
                 self.assertEqual(glyph['strokes'][number-1][:2], expected)
+                if character == '神':
+                    self.assertEqual(glyph['strokes'][0][2:], [79.16, 77.62])
+                    self.assertGreater(glyph['strokes'][2][1], 110)
+                    self.assertGreater(glyph['strokes'][3][1], 110)
 
     def test_cli_replays_jis_stroke_and_component_reviews_in_order(self):
         expected = load_catalog(HERE / 'combined.json')['glyphs']
