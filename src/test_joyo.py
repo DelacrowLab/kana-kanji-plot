@@ -24,7 +24,7 @@ class JoyoTests(unittest.TestCase):
         repairs = read_json(HERE / 'joyo-glyphs.json')['baseRepairs']
         component_reviews = read_json(SOURCE)
         endpoint_tables = [read_json(SOURCE.with_name(name))
-                           for name in ('hook-tips.json', 'branch-reviewed.json', 'exposed-cap-reviewed.json')]
+                           for name in ('hook-tips.json', 'branch-reviewed.json', 'exposed-cap-reviewed.json', 'child-joins.json')]
         for c, glyph in base['glyphs'].items():
             for stroke, side, before, after in repairs.get(c, []):
                 pair = slice(0, 2) if side == 'start' else slice(2, 4)

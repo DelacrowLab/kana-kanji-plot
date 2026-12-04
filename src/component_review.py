@@ -33,6 +33,6 @@ def apply_glyph_review(character, glyph, record):
 
 def apply_component_review(glyphs):
     for source in (SOURCE, SOURCE.with_name('hook-tips.json'), SOURCE.with_name('branch-reviewed.json'),
-                   SOURCE.with_name('exposed-cap-reviewed.json')):
+                   SOURCE.with_name('exposed-cap-reviewed.json'), SOURCE.with_name('child-joins.json')):
         for character, record in json.loads(source.read_text('utf8')).items():
             apply_glyph_review(character, glyphs[character], record)
