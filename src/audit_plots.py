@@ -19,6 +19,7 @@ from fontTools.svgLib.path import parse_path
 
 from alignment import disk_fits
 from catalog_data import HERE, load_catalog
+from component_audit import component_findings, examples, hook_centers, enclosure_findings
 from containment import InkBoundary, RADIUS
 from geometry import SamplingPen
 from marker_counts import inspect_markers
@@ -61,7 +62,7 @@ def pen_record(ch):
     if ch in kana['characters']:
         paths = kana['characters'][ch]
         return paths, [''] * len(paths), []
-    return read_stroke_record(archive, kana['commit'], ch, SUPPORTED | AXIS_COMPONENTS | {'鹿', '欠', '亠'})
+    return read_stroke_record(archive, kana['commit'], ch, SUPPORTED | AXIS_COMPONENTS | {'鹿', '欠', '亠'} | {key.split(':')[0] for key in examples()})
 
 
 def issue(level, kind, **data):
@@ -213,7 +214,7 @@ def detailed_findings(ch, glyph, commands):
                         actual=original[stroke,side].tolist(), measured=proposed[stroke,side].tolist())
 
 
-def inspect(ch, face, glyph, default_radius, deep=False):
+def inspect(ch, face, glyph, default_radius, deep=False, *, calibrated=True):
     if not isinstance(glyph, dict):
         return [issue('error', 'missing-glyph')]
     if not isinstance(glyph.get('outline'), str) or not glyph['outline'].strip():
@@ -226,7 +227,7 @@ def inspect(ch, face, glyph, default_radius, deep=False):
     radii = np.asarray(glyph.get('radii', [[default_radius]*2] * len(rows)), dtype=float)
     if radii.shape != (len(rows), 2) or not np.isfinite(radii).all() or np.any(radii <= 0):
         return [issue('error', 'invalid-radii')]
-    findings, review = approved(ch, face, glyph, radii)
+    findings, review = approved(ch, face, glyph, radii) if calibrated else ([], None)
     if np.ptp(radii) > .005:
         findings.append(issue('error', 'unequal-radii'))
     pen = SamplingPen()
@@ -253,6 +254,9 @@ def inspect(ch, face, glyph, default_radius, deep=False):
                 findings.append(issue('review', 'collapsed-box-rows', strokes=[i+1 for i in ids[:3]]))
     findings.extend(left_hook_findings(rows, types, radii, ink))
     findings.extend(stem_contacts(rows, types, groups, ink, radii))
+    findings.extend(enclosure_findings(rows, types, groups, ink, radii))
+    findings.extend(hook_centers(rows, types, groups, ink, radii))
+    findings.extend(component_findings(ch, rows, types, groups, ink, radii))
     _, _, measured = check_record((ch, dict(glyph, radii=radii.tolist()), commands, types, groups))
     findings.extend(issue('review', 'outline-landmark', **row) for row in measured)
     if deep:
@@ -332,7 +336,7 @@ def new_findings(current, previous):
 def priority(rows):
     if any(row['level']=='error' for row in rows):
         return 0
-    measured = {'left-hook-at-bend', 'recessed-hook', 'stem-below-contact', 'outline-landmark',
+    measured = {'enclosure-row', 'hook-tip-center', 'component-analogue', 'left-hook-at-bend', 'recessed-hook', 'stem-below-contact', 'outline-landmark',
                 'collapsed-box-rows', 'axis-or-cap', 'terminal-contact', 'roof-center'}
     return 1 if any(row['kind'] in measured for row in rows) else 2
 
@@ -342,7 +346,9 @@ def main(argv=None):
     parser.add_argument('--input', type=Path, help='plot_font.py の出力JSON')
     parser.add_argument('--html', type=Path, help='検査する配布HTML')
     parser.add_argument('--face', choices=['noto', *FACES], action='append')
-    parser.add_argument('--text', help='指定文字だけを検査')
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument('--joyo', action='store_true', help='常用漢字2,136字を検査')
+    scope.add_argument('--text', help='指定文字だけを検査')
     parser.add_argument('--baseline', type=Path, help='前回のレポートと比較し、新しい要確認だけを表示')
     parser.add_argument('--report', type=Path, help='全指摘のJSON')
     parser.add_argument('--deep', action='store_true', help='払い・点・冠・直角の接合も輪郭から再測定')
@@ -373,6 +379,8 @@ def main(argv=None):
         parser.error('glyphs は文字をキーとするオブジェクトで指定してください')
     expected = data.get('text', '') if args.input else baseline
     chars = list(dict.fromkeys(normalize_kana_input(args.text) if args.text is not None else [*expected, *glyphs]))
+    if args.joyo:
+        chars = [entry['character'] for entry in read_json(SOURCES/'joyo-catalog.json')['entries']]
     if not chars or any(len(ch) != 1 for ch in chars):
         parser.error('検査対象の文字を確認してください')
     if not args.no_cache:

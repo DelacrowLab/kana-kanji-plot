@@ -16,7 +16,7 @@ def read_stroke_record(archive, commit, character, components):
     positions = {path: i for i, path in enumerate(paths)}
     groups = []
     for group in root.iter(SVG + 'g'):
-        if group.get(ELEMENT) in components:
+        if group.get(ELEMENT) and (components is None or group.get(ELEMENT) in components):
             indices = [positions[p] for p in group.iter(SVG + 'path')]
             if indices:
                 groups.append([group.get(ELEMENT), indices])
