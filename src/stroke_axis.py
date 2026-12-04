@@ -273,3 +273,5 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
             record = measured_endpoints(filename).get(key)
             if record and not any(2*(n-1)+side in depth_locks for n, side, *_ in record['points']):
                 apply_calibrated_points(record, glyph, full, trace, expected_radius=record['radius'])
+        if component and 'initialRadius' in component:
+            apply_calibrated_points(component, glyph, full, trace, expected_radius=component['initialRadius'])

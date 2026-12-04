@@ -66,6 +66,13 @@ class ComponentReviewTests(unittest.TestCase):
         self.assertEqual(result['冬']['strokes'][2][:2], [83.76, 73.12])
         self.assertEqual(result['終']['strokes'][7][:2], [128.98, 66.04])
 
+    def test_song_hook_and_right_stem_match_first_generation(self):
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            strokes = generate(font, '歌', 400)['glyphs']['歌']['strokes']
+        self.assertEqual(strokes, self.glyphs['歌']['strokes'])
+        self.assertEqual(strokes[4][2:], [91.78, 113.05])
+        self.assertEqual(strokes[12][:2], [156.63, 78.82])
+
     def test_matsuri_ends_match_catalog_and_first_generation(self):
         expected = {'祭': {5: [154.76, 98.76]}, '察': {8: [151.84, 117.44]},
                     '際': {4: [84.97, 88.83], 8: [163.93, 98.26]},
