@@ -71,6 +71,17 @@ class ComponentReviewTests(unittest.TestCase):
             self.assertEqual(glyphs['資']['strokes'][5][:2], [142.19, 62.4])
             self.assertEqual(glyphs['廸']['strokes'][3], [109.01, 114.64, 182.03, 114.64])
 
+    def test_exposed_caps_match_first_generation(self):
+        records = read_json(SOURCE.with_name('exposed-cap-reviewed.json'))
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            initial = generate(font, '属昼諤', 400)['glyphs']
+        for c, glyph in initial.items():
+            for n, side, _, after in records[c]['points']:
+                for result in (self.glyphs[c], glyph):
+                    self.assertEqual(result['strokes'][n-1][2*side:2*side+2], after, c)
+                    self.assertEqual(result['radii'][n-1][side], records[c]['expectedRadius'], c)
+        self.assertEqual(initial['諤']['strokes'][1:4], self.glyphs['諤']['strokes'][1:4])
+
     def test_buried_horizontal_starts(self):
         with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
             result = generate(font, '冬移終', 400)['glyphs']

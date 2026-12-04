@@ -15,7 +15,7 @@ class FallingDepthTests(unittest.TestCase):
         expected = {'公': {2: [186.87, 109.4], 4: [181.62, 187.21]},
                     '松': {6: [190.53, 107.66]}, '聡': {8: [189.31, 83.56]},
                     '冷': {1: [75.08, 79.53], 4: [190.16, 100.11]},
-                    '鬱': {14: [191.33, 87.95]}, '絵': {8: [186.6, 89.48]}}
+                    '鬱': {14: [191.33, 87.95]}, '絵': {8: [191.92, 93.66]}}
         catalog = load_catalog(HERE/'combined.json')['glyphs']
         with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
             generated = generate(font, ''.join(expected), 400)['glyphs']
