@@ -13,3 +13,4 @@ __pycache__/
 /src/_native/
 
 /font-plots/
+/.plot-audit-cache.json
