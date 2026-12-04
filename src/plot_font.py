@@ -225,6 +225,22 @@ def introduces_overlap(before, after, radii):
     return np.any(separate & (np.linalg.norm(changed[a]-changed[b], axis=1) < limit))
 
 
+def review_signature(glyph, commands):
+    """Bind a human-reviewed finding to this exact outline, pen source and plot."""
+    digest = hashlib.sha256(glyph['outline'].encode())
+    digest.update(json.dumps(commands, ensure_ascii=False).encode())
+    for numbers in (glyph['strokes'], glyph.get('radii', [[RADIUS, RADIUS]] * len(commands))):
+        digest.update(np.asarray(numbers, dtype='<f8').tobytes())
+    return digest.hexdigest()
+
+
+def remaining_findings(issues, review, glyph, commands):
+    if not review or not issues or review['signature'] != review_signature(glyph, commands):
+        return issues
+    accepted = {(kind, tuple(numbers)) for kind, numbers in review['issues']}
+    return [issue for issue in issues if issue not in accepted]
+
+
 def review_fit(character, outline, commands, types, boxes, glyph, trace, ink, locked):
     strokes = glyph['strokes']
     roofs = [ids for name, ids in boxes if name == '冖']
@@ -416,13 +432,15 @@ def generate(font, text, weight):
                 issues = review_fit(c, builder.outlines[c], commands[c], types[c], boxes[c],
                                     glyph, trace, ink, fitted)
             record = font_reviews.get(c)
-            if record:
+            if record and (record['points'] or record.get('adjustedRadius')):
                 apply_calibrated_points(record, glyph, ink, trace if c in boxes else None,
                                         expected_radius=record['radius'])
                 if c in boxes:
                     roofs = [ids for name, ids in boxes[c] if name == '冖']
                     issues = check_character(commands[c], glyph['strokes'], roofs,
                                              check_spacing=True, check_direction=True)
+            if record and record.get('verifiedWarnings'):
+                issues = remaining_findings(issues, record['verifiedWarnings'], glyph, commands[c])
             if issues:
                 glyph['reviewWarnings'] = [{'kind': kind, 'strokes': list(ids)} for kind, ids in issues]
             radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))

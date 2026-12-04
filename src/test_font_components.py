@@ -11,12 +11,25 @@ from font_components import diagonal_on_bar, folded_arm, roof_end
 from car_bamboo import measure_frame
 from catalog_data import load_catalog
 from containment import InkBoundary
-from plot_font import generate
+from plot_font import generate, remaining_findings, review_signature
 from precompute import HERE
 from winding_mask import winding_mask
 
 
 class ComponentGeometryTests(unittest.TestCase):
+    def test_verified_join_only_clears_the_reviewed_pair_and_geometry(self):
+        commands = ['M0,0 L1,1', 'M1,1 L2,2']
+        glyph = {'outline': 'M0,0 L2,2', 'strokes': [[0, 0, 1, 1], [1, 1, 2, 2]]}
+        joined = ('nearby-endpoints', (1, 2))
+        other = ('shortened-stroke', (2,))
+        issues = [joined, other]
+        review = {'signature': review_signature(glyph, commands), 'issues': [[joined[0], [1, 2]]]}
+        self.assertEqual(remaining_findings(issues, review, glyph, commands), [other])
+        for changed in (dict(glyph, outline='M0,0 L3,2'), dict(glyph, radii=[[2, 2], [2, 2]]),
+                        dict(glyph, strokes=[[0, 0, 1, 1], [0, 1, 2, 2]])):
+            self.assertEqual(remaining_findings(issues, review, changed, commands), issues)
+        self.assertEqual(remaining_findings(issues, review, glyph, commands[::-1]), issues)
+
     def test_car_frame_requires_four_closed_windows(self):
         mask = np.zeros((240, 240), dtype=bool)
         for y in (60, 80, 100, 120, 140):
@@ -126,6 +139,19 @@ class InstalledFontTests(unittest.TestCase):
                 font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
                 glyph = generate(font, c, None)['glyphs'][c]
                 self.assertEqual(glyph['strokes'][number - 1][2*side:2*side+2], expected)
+
+    def test_verified_junctions_on_installed_faces(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                face = next(font for font in collection.fonts if font['name'].getDebugName(6) == name)
+                if name == 'HiraKakuProN-W3':
+                    glyph = generate(face, '依', None)['glyphs']['依']
+                    self.assertEqual(glyph['strokes'][4][:2], [131.75, 79.0])
+                    self.assertNotIn({'kind': 'nearby-endpoints', 'strokes': [3, 8]},
+                                     glyph.get('reviewWarnings', []))
+                else:
+                    glyph = generate(face, '跡', None)['glyphs']['跡']
+                    self.assertEqual(glyph['strokes'][3][2:], [78.74, 173.42])
 
     def test_reviewed_gothic_endpoints(self):
         examples = {'YuGothic-Regular': ('観', 3, [49.02, 88.12]),
