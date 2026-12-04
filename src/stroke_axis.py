@@ -221,5 +221,6 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         for name, strokes in groups:
             if name in ('four-dots', 'diagonal'):
                 roofs = [ids for label, ids in groups if label == '冖']
-                fit_dot_caps(glyph, strokes, depth_locks, paths, parts, full, radii, trace, commands, roofs,
+                current_radii = np.asarray(glyph.get('radii', radii)).ravel()
+                fit_dot_caps(glyph, strokes, depth_locks, paths, parts, full, current_radii, trace, commands, roofs,
                              diagonal=name == 'diagonal')

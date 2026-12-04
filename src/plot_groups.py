@@ -27,6 +27,7 @@ def read_groups(archive, commit, character, commands):
     indices = {path: i for i, path in enumerate(paths)}
     groups = []
     split = {}
+    dots = set()
     for node in root.iter():
         name = node.get(KVG + 'element')
         if name not in FEATURES:
@@ -34,7 +35,7 @@ def read_groups(archive, commit, character, commands):
         ids = [indices[p] for p in node.findall('.//{*}path')]
         if name == '灬':
             if len(ids) == 4 and all(paths[i].get(KVG+'type', '').startswith('㇔') for i in ids):
-                groups.append(('four-dots', ids))
+                dots.update(ids)
             continue
         part = node.get(KVG + 'part')
         if name in ('宀', '亠', '冖', '囗') and part:
@@ -42,7 +43,9 @@ def read_groups(archive, commit, character, commands):
         elif ids:
             groups.append((name, ids))
     types = [path.get(KVG + 'type', '') for path in paths]
-    dots = {i for name, ids in groups if name == 'four-dots' for i in ids}
+    if dots:
+        # All components in one glyph share a marker radius (e.g. 鷦 and 驫).
+        groups.append(('four-dots', sorted(dots)))
     diagonal = [i for i, kind in enumerate(types) if i not in dots and kind
                 and all(k.rstrip('abc') in ('㇒', '㇓', '㇏', '㇔', '㇀') for k in kind.split('/'))]
     if diagonal:

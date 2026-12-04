@@ -9,7 +9,7 @@ from stroke_checks import check_character
 
 
 def near_face(owner, cap, point, radius):
-    arc, middle, across, inward, width = cap
+    _, middle, across, inward, width = cap
     depth = (point - middle) @ inward
     if not radius + .6 < depth < min(22, 7 * radius) or abs((point-middle) @ across) > width / 2:
         return None
@@ -34,9 +34,11 @@ def near_face(owner, cap, point, radius):
     return None
 
 
-def fit_dot_caps(glyph, strokes, protected, paths, parts, ink, radii, trace, commands, roofs, *, diagonal):
+def fit_dot_caps(glyph, strokes, protected, paths, parts, ink, radii, trace, commands, roofs, *, diagonal, resize=True):
     points = np.asarray(glyph['strokes'], dtype=float).reshape(-1, 2)
     changes = {}
+    required_radii = {}
+    uniform = np.all(radii == radii[0])
     for stroke in strokes:
         pair = points[2*stroke:2*stroke+2]
         owners = [(wall, owner) for wall, lo, hi, owner in parts
@@ -65,7 +67,7 @@ def fit_dot_caps(glyph, strokes, protected, paths, parts, ink, radii, trace, com
                 continue
         for side in (0, 1):
             i = 2*stroke + side
-            if i in protected or (trace is not None and trace[stroke][side] not in ('face','tip','projected','stroke-axis')):
+            if i in protected or (trace is not None and trace[stroke][side] not in ('face', 'tip', 'projected', 'stroke-axis')):
                 continue
             outward = direction if side else -direction
             faces = [cap for cap in caps if -cap[3] @ outward > .82
@@ -73,24 +75,36 @@ def fit_dot_caps(glyph, strokes, protected, paths, parts, ink, radii, trace, com
             if len(faces) != 1:
                 continue
             cap = faces[0]
-            arc, middle, across, inward, width = cap
+            _, middle, across, inward, width = cap
             # The whole face must open onto paper, including when the last dot
             # is close to the hook of 馬. A covered face belongs to a junction.
             outside = middle + np.array([-.3, 0, .3])[:, None]*width*across - .7*inward
             if np.max(ink.room(outside)) >= 0:
                 continue
             target = near_face(owner, cap, pair[side], radii[i])
+            radius = radii[i]
+            # For a tapered dot, measure the maximum disk supported near the
+            # end face. Only a clearly recessed four-dot endpoint can resize a glyph.
+            if (resize and not diagonal and uniform and (pair[side]-middle) @ inward > 1.65 * radius
+                    and (target is None or (target-middle) @ inward > radius + .60)):
+                for hundredth in range(round(100*radius)-1, int(np.ceil(95*radius))-1, -1):
+                    reduced = hundredth/100
+                    near = near_face(owner, cap, pair[side], reduced)
+                    if near is not None and (near-middle) @ inward <= reduced+.32:
+                        target, radius = near, reduced
+                        break
             if target is None or (target-pair[side]) @ outward < (1.5 if diagonal else .65):
                 continue
             if (unit(target-pair[side]) @ outward < .75
                     or np.linalg.norm(target-paths[stroke][0 if side == 0 else -1]) > 22
-                    or not disk_fits(ink, target, radii[i], margin=MARGIN)
-                    or owner.room(np.linspace(pair[side], target, 12)).min() < radii[i] + .025):
+                    or not disk_fits(ink, target, radius, margin=MARGIN)
+                    or owner.room(np.linspace(pair[side], target, 12)).min() < radius + .025):
                 continue
             others = np.arange(len(points)) != i
-            if np.any(np.linalg.norm(points[others]-target,axis=1) < radii[others]+radii[i]+.05):
+            if np.any(np.linalg.norm(points[others]-target, axis=1) < radii[others]+radii[i]+.05):
                 continue
             changes[i] = target
+            required_radii[i] = radius
     if not changes:
         return
     def warnings(pts):
@@ -101,7 +115,16 @@ def fit_dot_caps(glyph, strokes, protected, paths, parts, ink, radii, trace, com
         trial[i] = target
         if not preserves_contacts(points, trial, radii) or warnings(trial) - initial:
             trial[i] = points[i]
-    for i in np.flatnonzero(np.any(trial != points, axis=1)):
+    moved = np.flatnonzero(np.any(trial != points, axis=1))
+    if len(moved) and min(required_radii[i] for i in moved) < radii[0]:
+        radius = min(required_radii[i] for i in moved)
+        # Refit all four strokes at the chosen uniform size. Coordinates from a
+        # trial at a different radius must not determine the published centers.
+        glyph['radii'] = [[radius, radius] for _ in glyph['strokes']]
+        fit_dot_caps(glyph, strokes, protected, paths, parts, ink, np.full(radii.shape, radius, dtype=float),
+                     trace, commands, roofs, diagonal=False, resize=False)
+        return
+    for i in moved:
         stroke, side = divmod(int(i), 2)
         glyph['strokes'][stroke][2*side:2*side+2] = trial[i].tolist()
         if trace is not None:
