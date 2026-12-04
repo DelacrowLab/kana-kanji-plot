@@ -58,15 +58,15 @@
     #reading { width: 0; flex: 1; min-height: 40px; border: 1px solid var(--line); padding: 5px 8px; }
     #no-results { padding: 8px 3px; font-size: 13px; color: var(--muted); }
     .group-picker { position: relative; margin-top: 10px; }
-    #catalog-group { width: 100%; display: flex; align-items: center; justify-content: space-between; }
-    #catalog-group::after { content: ''; width: 7px; height: 7px; margin: -3px 4px 0 10px;
+    .group-picker > button { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+    .group-picker > button::after { content: ''; width: 7px; height: 7px; margin: -3px 4px 0 10px;
       border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-    #catalog-group[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 4px; }
-    #categories { position: absolute; z-index: 2; top: calc(100% + 3px); inset-inline: 0; padding: 4px;
+    .group-picker > button[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 4px; }
+    .picker-options { position: absolute; z-index: 2; top: calc(100% + 3px); inset-inline: 0; padding: 4px;
       background: white; border: 1px solid #929a9c; border-radius: 2px; max-height: min(40svh,370px); overflow: auto; }
-    #categories button { width: 100%; display: block; text-align: left; border: 0; }
-    #categories button[aria-checked="true"] { background: var(--selected); font-weight: 640; }
-    #categories button[aria-checked="true"]::after { content: '✓'; float: right; }
+    .picker-options button { width: 100%; display: block; text-align: left; border: 0; }
+    .picker-options button[aria-checked="true"] { background: var(--selected); font-weight: 640; }
+    .picker-options button[aria-checked="true"]::after { content: '✓'; float: right; }
     .append-mode, .color-setting { display: flex; align-items: center; min-height: 44px; gap: 8px; cursor: pointer; }
     .append-mode { font-size: 13px; }
     .color-setting { justify-content: space-between; }
@@ -83,7 +83,9 @@
     .background span { display: grid; place-content: center; min-height: 44px; border: 1px solid var(--line); }
     .background label:first-child span { border-radius: 2px 0 0 2px; }
     .background label:last-child span { border-radius: 0 2px 2px 0; }
-    .font-choice span { font-size: 13px; white-space: nowrap; }
+    #font-picker > label { display: block; font-size: 13px; margin-bottom: 5px; }
+    #font-picker button { text-align: left; overflow-wrap: anywhere; }
+    #font-picker > button::after { flex-shrink: 0; }
     .background input:checked + span { background: var(--selected); border-color: #657479; font-weight: 640; }
     .background input:focus-visible + span { outline: 2px solid #3a5766; outline-offset: -3px; }
     .row-group th { position: static; padding: 5px 8px; background: var(--surface); font-weight: 640; }
@@ -232,7 +234,7 @@
         <p id="status" role="status"></p>
         <div class="group-picker">
           <button id="catalog-group" type="button" aria-label="文字の種類・学年" aria-haspopup="true" aria-expanded="false" aria-controls="categories"></button>
-          <div id="categories" role="menu" aria-label="文字の種類・学年" hidden></div>
+          <div id="categories" class="picker-options" role="menu" aria-label="文字の種類・学年" hidden></div>
         </div>
         <label class="append-mode"><input id="append-mode" type="checkbox">一覧から末尾に追加</label>
         <label id="reading-filter" hidden>代表音訓 <input id="reading" type="search" placeholder="例：うつ" autocomplete="off" aria-controls="catalog"></label>
@@ -264,11 +266,11 @@
     <aside id="tools-slot">
       <section id="inspector" aria-labelledby="settings-title">
         <h2 id="settings-title">表示設定</h2>
-        <fieldset class="background font-choice"><legend>書体</legend>
-          <div><label><input type="radio" name="plot-font" value="noto" checked><span>Noto Sans</span></label>
-          <label><input type="radio" name="plot-font" value="yu"><span>游ゴシック</span></label>
-          <label><input type="radio" name="plot-font" value="hira"><span>ヒラギノ</span></label></div>
-        </fieldset>
+        <div class="group-picker" id="font-picker">
+          <label id="font-label" for="plot-font">書体</label>
+          <button id="plot-font" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="font-options" aria-labelledby="font-label font-current"><span id="font-current">Noto Sans JP Regular</span></button>
+          <div id="font-options" class="picker-options" role="menu" aria-labelledby="font-label" hidden></div>
+        </div>
         <div class="marks">
           <label><input id="show-letter" type="checkbox" checked>文字</label>
           <label><input id="show-starts" type="checkbox" checked>始点</label>
@@ -725,7 +727,7 @@
           const restore = document.createElement('button');
           restore.type = 'button';
           restore.textContent = 'Noto Sansで表示';
-          restore.addEventListener('click', () => document.querySelector('[name="plot-font"][value="noto"]').click());
+          restore.addEventListener('click', () => setPlotFont('noto'));
           blank.append(document.createElement('br'), restore);
         });
       }
@@ -921,51 +923,55 @@
       }
     });
     document.getElementById('count').textContent = choices.size.toLocaleString('ja-JP') + '字';
-    function closeCategories(returnFocus = false) {
-      categories.hidden = true;
-      groupSelect.setAttribute('aria-expanded', 'false');
-      if (returnFocus) groupSelect.focus();
-    }
+    function bindPicker(trigger, menu) {
+      function close(returnFocus = false) {
+        menu.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        if (returnFocus) trigger.focus();
+      }
 
-    function openCategories() {
-      categories.hidden = false;
-      groupSelect.setAttribute('aria-expanded', 'true');
-      categories.querySelector('[aria-checked="true"]').focus();
-    }
+      function open() {
+        menu.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        menu.querySelector('[aria-checked="true"]').focus();
+      }
 
-    groupSelect.addEventListener('click', () => {
-      if (categories.hidden) openCategories();
-      else closeCategories(true);
-    });
-    groupSelect.addEventListener('keydown', event => {
-      if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
-        event.preventDefault();
-        openCategories();
-      }
-    });
-    categories.addEventListener('keydown', event => {
-      const options = Array.from(categories.children);
-      const i = options.indexOf(document.activeElement);
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        closeCategories(true);
-        return;
-      }
-      const targets = {ArrowDown: (i + 1) % options.length, ArrowUp: (i + options.length - 1) % options.length,
-        Home: 0, End: options.length - 1};
-      if (Object.hasOwn(targets, event.key)) {
-        event.preventDefault();
-        options[targets[event.key]].focus();
-      }
-    });
-    const picker = groupSelect.parentElement;
-    document.addEventListener('pointerdown', event => {
-      if (!picker.contains(event.target)) closeCategories();
-    });
-    picker.addEventListener('focusout', event => {
-      if (!picker.contains(event.relatedTarget)) closeCategories();
-    });
+      trigger.addEventListener('click', () => {
+        if (menu.hidden) open();
+        else close(true);
+      });
+      trigger.addEventListener('keydown', event => {
+        if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+          event.preventDefault();
+          open();
+        }
+      });
+      menu.addEventListener('keydown', event => {
+        const options = Array.from(menu.children);
+        const i = options.indexOf(document.activeElement);
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          close(true);
+          return;
+        }
+        const targets = {ArrowDown: (i + 1) % options.length, ArrowUp: (i + options.length - 1) % options.length,
+          Home: 0, End: options.length - 1};
+        if (Object.hasOwn(targets, event.key)) {
+          event.preventDefault();
+          options[targets[event.key]].focus();
+        }
+      });
+      const picker = trigger.parentElement;
+      document.addEventListener('pointerdown', event => {
+        if (!picker.contains(event.target)) close();
+      });
+      picker.addEventListener('focusout', event => {
+        if (!picker.contains(event.relatedTarget)) close();
+      });
+      return close;
+    }
+    const closeCategories = bindPicker(groupSelect, categories);
     prev.addEventListener('click', () => moveCharacter(-1));
     next.addEventListener('click', () => moveCharacter(1));
     document.addEventListener('click', event => {
@@ -1074,11 +1080,27 @@
       radio.addEventListener('change', () => { saveResult.textContent = ''; });
     }
     pngPair.addEventListener('change', describePreview);
-    for (const radio of document.querySelectorAll('[name="plot-font"]')) {
-      radio.addEventListener('change', () => {
-        plotFont = radio.value;
-        updateCharacter();
+    const fontOptions = document.getElementById('font-options');
+    const closeFonts = bindPicker(document.getElementById('plot-font'), fontOptions);
+    function setPlotFont(font) {
+      plotFont = font;
+      document.getElementById('font-current').textContent = fontNames[font];
+      for (const option of fontOptions.children) option.setAttribute('aria-checked', String(option.value === font));
+      updateCharacter();
+    }
+    for (const [font, name] of Object.entries(fontNames)) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.tabIndex = -1;
+      option.value = font;
+      option.textContent = name;
+      option.setAttribute('role', 'menuitemradio');
+      option.setAttribute('aria-checked', String(font === plotFont));
+      option.addEventListener('click', () => {
+        setPlotFont(font);
+        closeFonts(true);
       });
+      fontOptions.append(option);
     }
     pngButton.addEventListener('click', downloadPng);
     exportButton.addEventListener('click', () => {
