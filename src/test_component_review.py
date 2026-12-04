@@ -65,3 +65,17 @@ class ComponentReviewTests(unittest.TestCase):
         self.assertEqual(result['冬']['strokes'][1][:2], [90.51, 64.99])
         self.assertEqual(result['冬']['strokes'][2][:2], [83.76, 73.12])
         self.assertEqual(result['終']['strokes'][7][:2], [128.98, 66.04])
+
+    def test_matsuri_ends_match_catalog_and_first_generation(self):
+        expected = {'祭': {5: [154.76, 98.76]}, '察': {8: [151.84, 117.44]},
+                    '際': {4: [84.97, 88.83], 8: [163.93, 98.26]},
+                    '擦': {11: [167.46, 116.64]}, '蔡': {8: [156.20, 119.27]}}
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            generated = generate(font, ''.join(expected), 400)['glyphs']
+        for glyphs in (generated, self.glyphs):
+            for c, ends in expected.items():
+                for n, xy in ends.items():
+                    with self.subTest(character=c, stroke=n):
+                        self.assertEqual(glyphs[c]['strokes'][n-1][2:], xy)
+            self.assertEqual(glyphs['際']['strokes'][6][:2], [91.0, 85.6])
+            self.assertEqual(glyphs['察']['strokes'][4][:2], [77.9, 86.13])

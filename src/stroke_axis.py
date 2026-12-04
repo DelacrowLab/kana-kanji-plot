@@ -22,9 +22,9 @@ def component_records():
     return json.loads(COMPONENT_REVIEW.read_text('utf8'))
 
 
-@lru_cache(maxsize=1)
-def junction_starts():
-    return json.loads(COMPONENT_REVIEW.with_name('junction-starts.json').read_text('utf8'))
+@lru_cache(maxsize=2)
+def measured_endpoints(filename):
+    return json.loads(COMPONENT_REVIEW.with_name(filename).read_text('utf8'))
 
 
 def apply_calibrated_points(record, glyph, ink, trace, *, members=None, expected_radius=None):
@@ -260,7 +260,8 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         fit_local_caps(glyph, depth_locks, paths, parts, full, current_radii, trace, commands, roofs,
                        resize=not any(name == 'four-dots' for name, _ in groups)
                        and not any('reviewed' in row[:2] for row in (trace or [])))
-        # These buried faces were measured after all geometric corrections.
-        junction = junction_starts().get(key)
-        if junction and not any(2*(n-1)+side in depth_locks for n, side, *_ in junction['points']):
-            apply_calibrated_points(junction, glyph, full, trace, expected_radius=junction['radius'])
+        # These endpoint positions were measured after the geometric corrections.
+        for filename in ('junction-starts.json', 'matsuri-ends.json'):
+            record = measured_endpoints(filename).get(key)
+            if record and not any(2*(n-1)+side in depth_locks for n, side, *_ in record['points']):
+                apply_calibrated_points(record, glyph, full, trace, expected_radius=record['radius'])
