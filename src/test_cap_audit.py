@@ -2,7 +2,11 @@ import unittest
 
 import numpy as np
 
+from fontTools.svgLib.path import parse_path
+
+from audit_plots import ROOT, bundled, inspect
 from cap_audit import cap_findings
+from geometry import SamplingPen
 from containment import InkBoundary
 
 
@@ -29,3 +33,37 @@ class ExposedCapTests(unittest.TestCase):
                 self.assertGreater(flag['advance'], 6)
                 centers[flag['side']] = flag['measured']
                 self.assertEqual(findings(), [])
+
+    def test_rounded_face_with_a_recessed_endpoint(self):
+        pen = SamplingPen()
+        parse_path('M21 45 H99 Q100 45 100 46 V54 Q100 55 99 55 H21 '
+                   'Q20 55 20 54 V46 Q20 45 21 45 Z', pen)
+        wall = np.array(pen.paths[0])
+        ink = InkBoundary([wall], find_faces=False)
+        path = np.linspace([20., 50.], [100., 50.], 64)
+        rows = [[24., 50., 90., 50.]]
+        def audit():
+            return list(cap_findings(rows, [path], [wall], np.full((1, 2), 4.), ink))
+        finding, = audit()
+        self.assertEqual((finding['stroke'], finding['side']), (1, 1))
+        np.testing.assert_allclose(finding['measured'], [96., 50.], atol=.15)
+        rows[0][2:] = finding['measured']
+        self.assertFalse(audit())
+
+    def test_rounded_yu_end_faces(self):
+        for c, n, side, old in [('三', 3, 1, [185.0, 174.55]),
+                                ('八', 2, 1, [186.72, 174.3]),
+                                ('公', 4, 0, [140.56, 138.37])]:
+            glyph = bundled(c, 'yu', ROOT/'font-plots')
+            if glyph is None:
+                self.skipTest('Requires local Yu Gothic outlines')
+            pair = slice(2*side, 2*side+2)
+            glyph['strokes'][n-1][pair] = old
+            def candidates():
+                return [r for r in inspect(c, 'input', glyph, 4, True, calibrated=False)
+                        if (r['kind'], r.get('stroke'), r.get('side')) ==
+                        ('recessed-exposed-cap', n, side)]
+            with self.subTest(c=c):
+                found, = candidates()
+                glyph['strokes'][n-1][pair] = found['measured']
+                self.assertFalse(candidates())
