@@ -11,7 +11,7 @@ def apply_glyph_review(character, glyph, record):
         raise ValueError(f'Recheck component outline: {character}')
     if 'expectedRadius' in record and any(
             r != record['expectedRadius'] for pair in glyph['radii'] for r in pair):
-        raise ValueError(f'Recheck hook marker radius: {character}')
+        raise ValueError(f'Recheck reviewed marker radius: {character}')
     if 'radius' in record:
         before, after = record['radius']
         radii = {r for pair in glyph['radii'] for r in pair}
@@ -32,6 +32,6 @@ def apply_glyph_review(character, glyph, record):
 
 
 def apply_component_review(glyphs):
-    for source in (SOURCE, SOURCE.with_name('hook-tips.json')):
+    for source in (SOURCE, SOURCE.with_name('hook-tips.json'), SOURCE.with_name('branch-reviewed.json')):
         for character, record in json.loads(source.read_text('utf8')).items():
             apply_glyph_review(character, glyphs[character], record)

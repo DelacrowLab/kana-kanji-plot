@@ -44,9 +44,9 @@ class BranchAuditTests(unittest.TestCase):
 
     def test_replay_of_misplaced_contacts(self):
         fixtures = {
-            '資': ('noto', [(4,0,[106.68,67.36],[117,60]), (6,0,[142.19,62.4],[142,72])]),
-            '旅': ('yu', [(4,0,[70,109.5],[70,78.5]), (9,1,[154.39,122.91],[159,135]),
-                          (10,0,[153.63,119.87],[150,105])]),
+            '資': ('noto', [(4,0,[106.68,67.36],[112.87,60.28])]),
+            '旅': ('yu', [(4,0,[70,109.5],[70.22,78.46]), (9,1,[154.39,122.91],[159.07,138.23]),
+                          (10,0,[153.63,119.87],[150.17,103.26])]),
         }
         for c, (face, endpoints) in fixtures.items():
             glyph = references()[0][c] if face=='noto' else bundled(c, face, ROOT/'font-plots')

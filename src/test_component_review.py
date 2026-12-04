@@ -63,6 +63,14 @@ class ComponentReviewTests(unittest.TestCase):
                 self.assertEqual(glyph['strokes'][n-1][2:], after)
                 self.assertEqual(self.glyphs[c]['strokes'][n-1][2:], after)
 
+    def test_reviewed_branches_match_initial_generation(self):
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            initial = generate(font, '資廸', 400)['glyphs']
+        for glyphs in (self.glyphs, initial):
+            self.assertEqual(glyphs['資']['strokes'][3][:2], [112.87, 60.28])
+            self.assertEqual(glyphs['資']['strokes'][5][:2], [142.19, 62.4])
+            self.assertEqual(glyphs['廸']['strokes'][3], [109.01, 114.64, 182.03, 114.64])
+
     def test_buried_horizontal_starts(self):
         with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
             result = generate(font, '冬移終', 400)['glyphs']
