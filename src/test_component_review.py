@@ -2,6 +2,7 @@ import copy
 import unittest
 
 import numpy as np
+from fontTools.ttLib import TTFont
 from fontTools.svgLib.path import parse_path
 
 from alignment import disk_fits
@@ -11,6 +12,7 @@ from containment import InkBoundary
 from geometry import SamplingPen
 from marker_size import MARGIN
 from precompute import read_json
+from plot_font import generate
 
 
 class ComponentReviewTests(unittest.TestCase):
@@ -51,3 +53,15 @@ class ComponentReviewTests(unittest.TestCase):
         for character, number in [('素', 6), ('繁', 12), ('淡', 4)]:
             points = np.reshape(self.glyphs[character]['strokes'][number-1], (2, 2))
             self.assertGreater(np.linalg.norm(points[1]-points[0]), 14)
+
+    def test_buried_horizontal_starts(self):
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            result = generate(font, '冬移終', 400)['glyphs']
+        records = read_json(SOURCE.with_name('junction-starts.json'))
+        for c in ('冬', '移'):
+            for n, side, before, after in records[c]['points']:
+                for glyph in (result[c], self.glyphs[c]):
+                    self.assertEqual(glyph['strokes'][n-1][2*side:2*side+2], after)
+        self.assertEqual(result['冬']['strokes'][1][:2], [90.51, 64.99])
+        self.assertEqual(result['冬']['strokes'][2][:2], [83.76, 73.12])
+        self.assertEqual(result['終']['strokes'][7][:2], [128.98, 66.04])

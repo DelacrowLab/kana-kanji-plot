@@ -23,6 +23,35 @@ def component_records():
 
 
 @lru_cache(maxsize=1)
+def junction_starts():
+    return json.loads(COMPONENT_REVIEW.with_name('junction-starts.json').read_text('utf8'))
+
+
+def apply_calibrated_points(record, glyph, ink, trace, *, members=None, expected_radius=None):
+    if not record or record['outline'] != hashlib.sha256(glyph['outline'].encode()).hexdigest():
+        return
+    updates = []
+    for n, side, before, after in record['points']:
+        i, j = n-1, 2*side
+        if members is not None and i not in members:
+            continue
+        current = glyph['strokes'][i][j:j+2]
+        if current == after:
+            continue
+        radius = glyph['radii'][i][side] if 'radii' in glyph else RADIUS
+        if expected_radius is not None and radius != expected_radius:
+            return
+        if current != before or not disk_fits(ink, np.array(after), radius, margin=0):
+            return
+        updates.append((i, side, after))
+    for i, side, after in updates:
+        glyph['strokes'][i][2*side:2*side+2] = list(after)
+        if trace is not None:
+            trace[i][side] = 'component-end'
+        glyph.get('originalPoints', {}).pop(2*i+side, None)
+
+
+@lru_cache(maxsize=1)
 def axis_records():
     return json.loads(COMPONENT_REVIEW.with_name('axis-reviewed.json').read_text('utf8'))
 
@@ -231,3 +260,7 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         fit_local_caps(glyph, depth_locks, paths, parts, full, current_radii, trace, commands, roofs,
                        resize=not any(name == 'four-dots' for name, _ in groups)
                        and not any('reviewed' in row[:2] for row in (trace or [])))
+        # These buried faces were measured after all geometric corrections.
+        junction = junction_starts().get(key)
+        if junction and not any(2*(n-1)+side in depth_locks for n, side, *_ in junction['points']):
+            apply_calibrated_points(junction, glyph, full, trace, expected_radius=junction['radius'])

@@ -19,7 +19,7 @@ from geometry import FRAME, SkeletonGraph, fit_reference, polygon_area, thin, tr
 from joyo import COMPONENTS, SOURCES, reviewed_strokes
 from kanjivg_source import read_stroke_record
 from jis import apply_reviewed_centers
-from stroke_axis import center_stroke_axes, component_records
+from stroke_axis import apply_calibrated_points, center_stroke_axes, component_records
 from font_components import fit_component_ends
 from car_bamboo import measure_groups
 from kanji import compute_character, winding_parts
@@ -286,24 +286,7 @@ def common_reviews():
 
 
 def calibrated_component_points(character, glyph, ink, trace, *, members=None):
-    record = component_records().get(character)
-    if not record or record['outline'] != hashlib.sha256(glyph['outline'].encode()).hexdigest():
-        return
-    updates = []
-    for n, side, before, after in record['points']:
-        i, j = n-1, 2*side
-        if members is not None and i not in members:
-            continue
-        current = glyph['strokes'][i][j:j+2]
-        if current == after:
-            continue
-        if current != before or not disk_fits(ink, np.array(after), glyph['radii'][i][side], margin=0):
-            return
-        updates.append((i, side, after))
-    for i, side, after in updates:
-        glyph['strokes'][i][2*side:2*side+2] = list(after)
-        trace[i][side] = 'component-end'
-        glyph.get('originalPoints', {}).pop(2*i+side, None)
+    apply_calibrated_points(component_records().get(character), glyph, ink, trace, members=members)
 
 
 def component_targets(previous, radii, proposal, corners, ink):
