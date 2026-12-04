@@ -159,6 +159,21 @@ class InstalledFontTests(unittest.TestCase):
                 font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
                 check_face(font, None, hooks[name], False)
 
+    def test_exposed_hooks_and_top_of_sun_component(self):
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            glyph = generate(font, '葫', 400)['glyphs']['葫']
+            self.assertEqual(glyph['strokes'][9][2:], [159.44, 189.87])
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                face = next(font for font in collection.fonts if font['name'].getDebugName(6) == name)
+                glyphs = generate(face, '鷯繃', None)['glyphs']
+                box = glyphs['鷯']['strokes'][5:9]
+                self.assertEqual(box[0][:2], box[1][:2])
+                self.assertLess(box[0][1] + 12, box[2][1])
+                hook = glyphs['繃']['strokes'][14]
+                expected = [174.63, 187.81] if name == 'YuGothic-Regular' else [170.32, 187.65]
+                self.assertEqual(hook[2:], expected)
+
     def test_verified_junctions_on_installed_faces(self):
         for path, name in installed_test_fonts():
             with self.subTest(face=name), TTCollection(path) as collection:
