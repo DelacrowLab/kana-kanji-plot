@@ -11,6 +11,7 @@ from scipy import ndimage
 from alignment import disk_fits
 from component_review import SOURCE as COMPONENT_REVIEW
 from containment import InkBoundary, RADIUS
+from dot_caps import fit_dot_caps
 from falling_depth import advance_exposed_ends
 from geometry import SamplingPen, fit_reference, polygon_area, resample, unit
 from winding_mask import winding_mask
@@ -217,3 +218,8 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         if component and component['outline'] == hashlib.sha256(glyph['outline'].encode()).hexdigest():
             depth_locks.update(2*(n-1)+side for n, side, *_ in component['points'])
         advance_exposed_ends(glyph, falling, depth_locks, paths, contours, parts, full, radii, trace, commands, groups)
+        for name, strokes in groups:
+            if name in ('four-dots', 'diagonal'):
+                roofs = [ids for label, ids in groups if label == '冖']
+                fit_dot_caps(glyph, strokes, depth_locks, paths, parts, full, radii, trace, commands, roofs,
+                             diagonal=name == 'diagonal')

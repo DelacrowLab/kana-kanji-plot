@@ -10,7 +10,7 @@ from upward_hooks import HOOK_TYPES
 
 SOURCE = Path(__file__).resolve().parent
 KVG = '{http://kanjivg.tagaini.net}'
-FEATURES = FALL_COMPONENTS | AXIS_COMPONENTS | {'宀', '亠', '冖', '囗', '天', '木', '見', '匕', '礻', '衤'}
+FEATURES = FALL_COMPONENTS | AXIS_COMPONENTS | {'宀', '亠', '冖', '囗', '天', '木', '見', '匕', '礻', '衤', '灬'}
 
 
 def read_groups(archive, commit, character, commands):
@@ -32,12 +32,21 @@ def read_groups(archive, commit, character, commands):
         if name not in FEATURES:
             continue
         ids = [indices[p] for p in node.findall('.//{*}path')]
+        if name == '灬':
+            if len(ids) == 4 and all(paths[i].get(KVG+'type', '').startswith('㇔') for i in ids):
+                groups.append(('four-dots', ids))
+            continue
         part = node.get(KVG + 'part')
         if name in ('宀', '亠', '冖', '囗') and part:
             split.setdefault((name, node.get(KVG+'number')), []).append((int(part), ids))
         elif ids:
             groups.append((name, ids))
     types = [path.get(KVG + 'type', '') for path in paths]
+    dots = {i for name, ids in groups if name == 'four-dots' for i in ids}
+    diagonal = [i for i, kind in enumerate(types) if i not in dots and kind
+                and all(k.rstrip('abc') in ('㇒', '㇓', '㇏', '㇔', '㇀') for k in kind.split('/'))]
+    if diagonal:
+        groups.append(('diagonal', diagonal))
     groups.extend(axis_features(groups, types))
     falls = [i for i, kind in enumerate(types) if "㇏" in kind or "㇔" in kind]
     if falls:
