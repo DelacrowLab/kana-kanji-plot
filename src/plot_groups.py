@@ -39,6 +39,9 @@ def read_groups(archive, commit, character, commands):
             groups.append((name, ids))
     types = [path.get(KVG + 'type', '') for path in paths]
     groups.extend(axis_features(groups, types))
+    falls = [i for i, kind in enumerate(types) if "㇏" in kind or "㇔" in kind]
+    if falls:
+        groups.append(("falling-ends", falls))
     hooks = [i for i, kind in enumerate(types) if kind.startswith(HOOK_TYPES)]
     if hooks:
         groups.append(('upward-hook', hooks))

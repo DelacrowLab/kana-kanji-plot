@@ -16,6 +16,7 @@ from marker_size import MARGIN
 from jis_catalog import level_one, level_two
 from joyo import COMPONENTS, SOURCES, read_character
 from kanji import character_records
+from plot_groups import load_groups
 from precompute import Builder, HERE, read_json
 from position_audit import write_position_report
 from marker_counts import inspect_markers
@@ -111,11 +112,12 @@ def main():
         builder = Builder(font, chars, paths)
         fitting_parts = {c: [(name, indices) for name, indices in groups if name != '鹿']
                          for c, groups in parts.items()}
-        for c, glyph, trace in character_records(chars, builder, paths, fitting_parts, args.jobs, reviewed, defer_axes=args.level == 2):
+        metadata = load_groups(chars, paths)
+        for c, glyph, trace in character_records(chars, builder, paths, fitting_parts, args.jobs, reviewed, defer_axes=args.level == 2, metadata=metadata):
             review = reviews.get(c, {})
             if args.level == 2:
                 apply_reviewed_centers(glyph, trace, review)
-                center_stroke_axes(glyph, paths[c], trace, reviewed_character=c)
+                center_stroke_axes(glyph, paths[c], trace, reviewed_character=c, groups=metadata[c])
             validate_glyph(c, glyph, paths[c], parts[c], args.level, review.get('accepted', ()))
             glyphs[c], audit[c] = glyph, trace
     args.output_dir.mkdir(parents=True, exist_ok=True)

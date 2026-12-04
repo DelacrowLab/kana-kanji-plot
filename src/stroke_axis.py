@@ -11,6 +11,7 @@ from scipy import ndimage
 from alignment import disk_fits
 from component_review import SOURCE as COMPONENT_REVIEW
 from containment import InkBoundary, RADIUS
+from falling_depth import advance_falling_ends
 from geometry import SamplingPen, fit_reference, polygon_area, resample, unit
 from winding_mask import winding_mask
 
@@ -115,7 +116,7 @@ def raster_errors(contours, point, target, direction, radius, width):
     return estimates[1].round(3)
 
 
-def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_character=None, character=None):
+def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_character=None, character=None, groups=()):
     """Fit all endpoints from one snapshot.
 
     Both entry points can match an outline-specific axis review. The catalog
@@ -209,3 +210,10 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         glyph['strokes'][stroke][2*side:2*side+2] = target.tolist()
         if trace is not None:
             trace[stroke][side] = 'reviewed-axis' if i in reviewed_indices else 'stroke-axis'
+    falling = next((ids for name, ids in groups if name == 'falling-ends'), ())
+    if falling:
+        depth_locks = protected | {2*(r['stroke']-1)+r['side'] for r in reviews}
+        component = component_records().get(key)
+        if component and component['outline'] == hashlib.sha256(glyph['outline'].encode()).hexdigest():
+            depth_locks.update(2*(n-1)+side for n, side, *_ in component['points'])
+        advance_falling_ends(glyph, falling, depth_locks, paths, contours, parts, full, radii, trace)

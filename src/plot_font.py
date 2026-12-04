@@ -378,11 +378,15 @@ def generate(font, text, weight):
                 # Published JIS landmarks apply only to the exact reviewed outline.
                 review = jis_reviews().get(c, {})
                 adaptable = bool(names & {'冖', '⻖', '⻏', '羊', '車', '竹'})
-                calibrated = (bool(review) or adaptable) and published_shape(c, outline.path)
+                enclosed_dots = '鬯' in names and c in common_reviews()
+                calibrated = (bool(review) or adaptable or enclosed_dots) and published_shape(c, outline.path)
                 if not calibrated:
                     review = {}
                 adapt = adaptable and not calibrated
                 reviewed = review.get('strokes')
+                if enclosed_dots and calibrated and not reviewed:
+                    # These anchors determine the common radius before fitting exposed ends.
+                    reviewed = common_reviews()[c]
                 if components and calibrated and not reviewed:
                     ids = {i+1 for _, members in components for i in members}
                     reviewed = {n: points for n, points in common_reviews().get(c, {}).items() if int(n) in ids}
@@ -411,7 +415,7 @@ def generate(font, text, weight):
             if c in boxes:
                 current = np.reshape(glyph['strokes'], (-1, 2))
                 fitted = np.flatnonzero(np.any(current != original, axis=1))
-                center_stroke_axes(glyph, commands[c], trace, locked=fitted, character=c)
+                center_stroke_axes(glyph, commands[c], trace, locked=fitted, character=c, groups=groups[c])
                 if components and adapt:
                     fit_car_bamboo(glyph, outline.contours, commands[c], types[c], boxes[c], trace, ink)
                 elif review:

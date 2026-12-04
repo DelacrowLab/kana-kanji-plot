@@ -629,16 +629,17 @@ def compute_character(c, outline, commands, boxes=(), reviewed=None, plot_groups
         plot_groups = [*boxes, *load_groups([c], {c: commands})[c]]
     finish_plot(c, glyph, commands, plot_groups, audit, use_reviewed_falls=use_reviewed_falls)
     if not defer_axes:
-        center_stroke_axes(glyph, commands, audit, reviewed_character=c if use_reviewed_falls else None)
+        center_stroke_axes(glyph, commands, audit, reviewed_character=c if use_reviewed_falls else None, groups=plot_groups)
     return c, glyph, audit
 
 
-def character_records(chars, builder, commands, boxes, jobs, reviewed=None, *, defer_axes=False):
+def character_records(chars, builder, commands, boxes, jobs, reviewed=None, *, defer_axes=False, metadata=None):
     outlines = [builder.outlines[c] for c in chars]
     references = [commands[c] for c in chars]
     elements = [boxes[c] for c in chars]
     landmarks = [(reviewed or {}).get(c) for c in chars]
-    metadata = load_groups(chars, commands)
+    if metadata is None:
+        metadata = load_groups(chars, commands)
     geometry = [[*boxes[c], *metadata[c]] for c in chars]
     compute = partial(compute_character, defer_axes=defer_axes)
     if jobs == 1:
@@ -674,7 +675,7 @@ def main():
             data['glyphs'][c]=prior['glyphs'][c]
             audit[c]=prior['audit'][c]
             finish_plot(c, data['glyphs'][c], ref['characters'][c], metadata[c], audit[c])
-            center_stroke_axes(data['glyphs'][c], ref['characters'][c], audit[c], reviewed_character=c)
+            center_stroke_axes(data['glyphs'][c], ref['characters'][c], audit[c], reviewed_character=c, groups=metadata[c])
         chars=''.join(ref['groups'][f'grade{i}'] for i in range(2,7))
     builder=Builder(font,chars,ref['characters'])
     for c,glyph,trace in character_records(chars,builder,ref['characters'],ref['components'],args.jobs):
