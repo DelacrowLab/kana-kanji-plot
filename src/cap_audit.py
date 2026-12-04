@@ -236,13 +236,14 @@ def roof_cap_findings(rows, roofs, radii, ink):
             break
 
 
-def short_dot_findings(rows, types, contours, radii, ink):
+def short_dot_findings(rows, types, contours, radii, ink, *, component_dots=()):
     """Measure the ends of detached dots in a run, including dots shorter than 3 radii."""
     dots = np.array([kind.startswith('㇔') for kind in types])
     if len(dots) < 2:
         return
     starts = np.flatnonzero(dots[:-1] & dots[1:])
-    indices = sorted({int(start)+offset for start in starts for offset in range(2)})
+    component_dots = set(component_dots)
+    indices = sorted({int(start)+offset for start in starts for offset in range(2)} | component_dots)
     if not indices:
         return
     points = np.array(rows).reshape(-1, 2)
@@ -269,12 +270,13 @@ def short_dot_findings(rows, types, contours, radii, ink):
             origin = (start+end)/2
             local = (wall-origin) @ np.column_stack((along, across))
             a, b = local[:-1], local[1:]
+            minimum = max(.8, .25*radius) if n in component_dots else max(1.5, .4*radius)
             for side, sign in enumerate((-1, 1)):
                 old = points[2*n+side]
                 tip = (sign*local[:, 0]).max()
-                if tip-radius-length/2 < max(1.5, .4*radius):
+                if tip-radius-length/2 < minimum:
                     continue
-                for depth in np.arange(tip-radius-.02, length/2+1.49, -.12):
+                for depth in np.arange(tip-radius-.02, length/2+minimum-.01, -.12):
                     cut = (sign*a[:, 0] > depth) != (sign*b[:, 0] > depth)
                     edge = b[cut]-a[cut]
                     hits = a[cut, 1]+(sign*depth-a[cut, 0])*edge[:, 1]/edge[:, 0]
@@ -285,7 +287,7 @@ def short_dot_findings(rows, types, contours, radii, ink):
                     q = (origin+sign*depth*along+hits.mean()*across).round(2)
                     if owner.room(q[None])[0] < radius+.01:
                         continue
-                    if depth-length/2 < max(1.5, .4*radius):
+                    if depth-length/2 < minimum:
                         break
                     line = np.linspace(old, q, 21)
                     if owner.room(line).min() < radius-.012 or not all(

@@ -64,7 +64,7 @@ def pen_record(ch):
     if ch in kana['characters']:
         paths = kana['characters'][ch]
         return paths, [''] * len(paths), []
-    return read_stroke_record(archive, kana['commit'], ch, SUPPORTED | AXIS_COMPONENTS | {'鹿', '欠', '亠'} | {key.split(':')[0] for key in examples()})
+    return read_stroke_record(archive, kana['commit'], ch, SUPPORTED | AXIS_COMPONENTS | {'鹿', '欠', '亠', '馬', '鳥', '魚', '⺍', 'ツ', '⺤'} | {key.split(':')[0] for key in examples()})
 
 
 def issue(level, kind, **data):
@@ -216,6 +216,16 @@ def detailed_findings(ch, glyph, commands):
                         actual=original[stroke,side].tolist(), measured=proposed[stroke,side].tolist())
 
 
+def component_dot_indices(types, groups):
+    indices = set()
+    for name, members in groups:
+        if name in ('馬', '魚', '鳥'):
+            indices.update(i for i in members if types[i].startswith('㇔'))
+        elif name in ('⺍', 'ツ', '⺤'):
+            indices.update(i for i in members[-3:] if types[i].startswith(('㇒', '㇔')))
+    return indices
+
+
 def inspect(ch, face, glyph, default_radius, deep=False, *, calibrated=True):
     if not isinstance(glyph, dict):
         return [issue('error', 'missing-glyph')]
@@ -266,7 +276,8 @@ def inspect(ch, face, glyph, default_radius, deep=False, *, calibrated=True):
         known_caps = {(v['stroke'], v['side']) for v in findings if v['kind'] == 'recessed-exposed-cap'}
         findings.extend(v for v in roof_cap_findings(rows, roofs, radii, ink)
                         if (v['stroke'], v['side']) not in known_caps)
-        findings.extend(v for v in short_dot_findings(rows, types, contours, radii, ink)
+        compact = component_dot_indices(types, groups)
+        findings.extend(v for v in short_dot_findings(rows, types, contours, radii, ink, component_dots=compact)
                         if (v['stroke'], v['side']) not in known_caps)
         findings.extend(detailed_findings(ch, dict(glyph, radii=radii.tolist()), commands))
     for row in findings:

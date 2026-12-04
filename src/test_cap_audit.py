@@ -4,7 +4,7 @@ import numpy as np
 
 from fontTools.svgLib.path import parse_path
 
-from audit_plots import ROOT, bundled, inspect
+from audit_plots import ROOT, bundled, component_dot_indices, inspect
 from cap_audit import cap_findings, roof_cap_findings, short_dot_findings
 from geometry import SamplingPen
 from containment import InkBoundary
@@ -24,6 +24,18 @@ class ExposedCapTests(unittest.TestCase):
         np.testing.assert_allclose(finding['measured'], [13.5, 13.], atol=.15)
         rows[0][:2] = finding['measured']
         self.assertFalse(findings(['㇔', '㇔']))
+
+    def test_tsu_group_includes_the_left_falling_stroke(self):
+        types = ['㇔', '㇔', '㇒', '㇒']
+        indices = component_dot_indices(types, [('⺍', [0, 1, 2])])
+        self.assertEqual(indices, {0, 1, 2})
+        wall = np.array([[10., 10.], [17., 10.], [17., 32.], [10., 32.], [10., 10.]])
+        contours = [wall+np.array([i, 0.]) for i in np.array([0, 18, 36, 54])]
+        rows = [[13.5+i, 14.2, 13.5+i, 28.9] for i in (0, 18, 36, 54)]
+        ink = InkBoundary(contours, find_faces=False)
+        found = list(short_dot_findings(rows, types, contours, np.full((4, 2), 3.), ink,
+                                        component_dots=indices))
+        self.assertEqual([(v['stroke'], v['side']) for v in found], [(1, 0), (2, 0), (3, 0)])
 
     def test_short_roof_legs_and_shared_end(self):
         # The left leg projects below a broad bar. The right end is shared.
