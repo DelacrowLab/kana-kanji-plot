@@ -112,6 +112,21 @@ class InstalledFontTests(unittest.TestCase):
                 self.assertEqual(set(np.ravel(thin['radii'])), {3.38})
                 self.assertEqual(thin['strokes'][10], [50.95, 160.0, 133.22, 160.0])
 
+    def test_reviewed_endpoints_on_neighboring_strokes(self):
+        cases = {
+            'YuGothic-Regular': ('紙', 1, 1, [73.08, 99.78]),
+            'HiraKakuProN-W3': ('定', 5, 1, [121.94, 180.12]),
+        }
+        fonts = list(installed_test_fonts())
+        if not fonts:
+            self.skipTest('Local Japanese font collections unavailable')
+        for path, name in fonts:
+            c, number, side, expected = cases[name]
+            with self.subTest(font=name, character=c), TTCollection(path) as collection:
+                font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
+                glyph = generate(font, c, None)['glyphs'][c]
+                self.assertEqual(glyph['strokes'][number - 1][2*side:2*side+2], expected)
+
     def test_reviewed_gothic_endpoints(self):
         examples = {'YuGothic-Regular': ('観', 3, [49.02, 88.12]),
                     'HiraKakuProN-W3': ('神', 1, [78.43, 49.0])}
