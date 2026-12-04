@@ -1,13 +1,14 @@
-"""Place a recessed falling endpoint near its exposed end face, on the stroke axis."""
+"""Place recessed stroke endpoints near exposed end faces, on the stroke axis."""
 import numpy as np
 from scipy.ndimage import distance_transform_edt, map_coordinates
 
-from alignment import disk_fits
+from alignment import disk_fits, preserves_contacts
+from stroke_checks import check_character
 from geometry import resample, unit
 from winding_mask import winding_mask
 
 
-def falling_caps(wall):
+def exposed_caps(wall):
     # A rounded or bevelled face may comprise many short segments between corners.
     vertices = wall[:-1]
     vertices = vertices[np.any(vertices != np.roll(vertices, 1, axis=0), axis=1)]
@@ -27,17 +28,18 @@ def falling_caps(wall):
         if sides.mean() < 0:
             inward = -inward
             sides = -sides
-        if (min(sides) < .60 or max(inward) > -.14
+        if (min(sides) < .60
                 or np.ptp((arc-arc[0]) @ inward) > .19*width
                 or np.linalg.norm(np.diff(arc, axis=0), axis=1).sum() > 1.11*width):
             continue
         yield arc, (arc[0]+arc[-1])/2, across, inward, width
 
 
-def measure_cap(cap, owner, point, radius):
+def measure_cap(cap, owner, point, radius, extended):
     arc, middle, across, inward, width = cap
     depth = (point-middle) @ inward
-    if (not 1.70*radius <= width <= 5.5*radius or not .25*radius <= depth <= min(27, 5.25*radius)
+    depth_limit = (6.5 if extended else 5.25) * radius
+    if (not 1.70*radius <= width <= 5.5*radius or not .25*radius <= depth <= min(27, depth_limit)
             or abs((point-middle) @ across) > .54*width or np.linalg.norm(point-middle) > 25):
         return None
     edges = np.diff(arc, axis=0)
@@ -71,7 +73,7 @@ def measure_cap(cap, owner, point, radius):
             or max(abs(np.polyval(curve-alternate, [radius, depth]))) > .35):
         return None
     drift = abs((point-middle) @ across - np.polyval(curve, depth))
-    if drift / np.hypot(1, curve[1]+2*curve[0]*depth) > 1.0:
+    if drift / np.hypot(1, curve[1]+2*curve[0]*depth) > (2.5 if extended else 1.0):
         return None
     depths = np.arange(.35*radius, 2.6*radius, .025)
     line = middle + depths[:, None]*inward + np.polyval(curve, depths)[:, None]*across
@@ -91,12 +93,13 @@ def sweep_clear(contours, start, target, radius):
     return map_coordinates(distances, locations[::-1], order=1).min() >= radius+.08
 
 
-def advance_falling_ends(glyph, indices, protected, paths, contours, parts, ink, radii, trace):
-    points = np.asarray(glyph['strokes'], dtype=float).reshape(-1, 2)
+def cap_proposals(points, indices, protected, paths, contours, parts, ink, radii, trace, *, extended):
+    proposals = {}
     cap_cache = {}
-    for stroke in indices:
-        index = 2*stroke+1
-        if index in protected or (trace is not None and trace[stroke][1] not in ('tip', 'stroke-axis', 'face', 'projected')):
+    sample_positions = np.array([.20, .5, .80] if extended else [.22, .5, .78])[:, None]
+    for index in indices:
+        stroke, side = divmod(index, 2)
+        if index in protected or (trace is not None and trace[stroke][side] not in ('tip', 'stroke-axis', 'face', 'projected')):
             continue
         point, radius = points[index], radii[index]
         owners = [(wall, owner) for wall, lo, hi, owner in parts
@@ -105,14 +108,22 @@ def advance_falling_ends(glyph, indices, protected, paths, contours, parts, ink,
             continue
         wall, owner = owners[0]
         if owner not in cap_cache:
-            cap_cache[owner] = list(falling_caps(wall))
+            cap_cache[owner] = [cap for cap in exposed_caps(wall) if extended or max(cap[3]) <= -.14]
+        if not cap_cache[owner]:
+            continue
+        path = paths[stroke] if side else paths[stroke][::-1]
+        length = np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
+        near = resample(path, np.array([max(0, 1-12/max(.01, length))]))[0]
+        direction = unit(path[-1]-near)
         targets = []
         for cap in cap_cache[owner]:
-            target = measure_cap(cap, owner, point, radius)
+            arc, _, _, inward, width = cap
+            if extended and -direction @ inward < .45:
+                continue
+            target = measure_cap(cap, owner, point, radius, extended)
             if target is None:
                 continue
-            arc, _, _, inward, width = cap
-            samples = arc[0] + np.array([.22, .5, .78])[:, None]*(arc[-1]-arc[0])
+            samples = arc[0] + sample_positions*(arc[-1]-arc[0])
             if np.any(ink.room(samples-(width*.19+.5)*inward) >= 0):
                 continue
             if disk_fits(ink, target, radius, margin=.22):
@@ -120,17 +131,51 @@ def advance_falling_ends(glyph, indices, protected, paths, contours, parts, ink,
         if len(targets) != 1:
             continue
         target = targets[0]
-        path = paths[stroke]
-        length = np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
-        near = resample(path, np.array([max(0, 1-12/max(.01, length))]))[0]
-        if (unit(target-point) @ unit(path[-1]-near) < .83 or np.linalg.norm(target-path[-1]) > 15
+        if (unit(target-point) @ direction < .83 or np.linalg.norm(target-path[-1]) > 15
                 or not sweep_clear(contours, point, target, radius)):
             continue
         others = np.arange(len(points)) != index
         if (np.any(np.linalg.norm(points[others]-point, axis=1) < .05)
                 or np.any(np.linalg.norm(points[others]-target, axis=1) < radius+radii[others]+.10)):
             continue
-        glyph['strokes'][stroke][2:] = target.tolist()
-        points[index] = target
-        if trace is not None:
-            trace[stroke][1] = 'falling-cap'
+        if extended and any(other.room(target[None])[0] > -radius for _, lo, hi, other in parts
+                            if other is not owner and np.all(target+radius >= lo) and np.all(target-radius <= hi)):
+            continue
+        proposals[index] = target
+    return proposals
+
+
+def advance_exposed_ends(glyph, falling, protected, paths, contours, parts, ink, radii, trace, commands, groups):
+    points = np.asarray(glyph['strokes'], dtype=float).reshape(-1, 2)
+    # First reproduce the previously adopted right-fall fits. A few of those
+    # strokes touch other contours and have already been checked individually.
+    for extended in (False, True):
+        indices = range(len(points)) if extended else (2*i+1 for i in falling)
+        changes = cap_proposals(points, indices, protected, paths, contours, parts, ink, radii, trace,
+                                extended=extended)
+        if not changes:
+            continue
+        trial = points.copy()
+        if extended:
+            roofs = [ids for name, ids in groups if name == '冖']
+
+            def warnings(positions):
+                return set(check_character(commands, positions.reshape(-1, 4), roofs,
+                                           check_spacing=True, check_direction=True))
+
+            existing = warnings(points)
+            for index, target in list(changes.items()):
+                trial[index] = target
+                if warnings(trial) - existing:
+                    del changes[index]
+                trial[index] = points[index]
+        for index, target in changes.items():
+            trial[index] = target
+        if not preserves_contacts(points, trial, radii) or (extended and warnings(trial) - existing):
+            continue
+        for index, target in changes.items():
+            stroke, side = divmod(index, 2)
+            glyph['strokes'][stroke][2*side:2*side+2] = target.tolist()
+            points[index] = target
+            if trace is not None:
+                trace[stroke][side] = 'exposed-cap' if extended else 'falling-cap'

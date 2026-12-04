@@ -25,6 +25,19 @@ class FallingDepthTests(unittest.TestCase):
                     self.assertEqual(generated[c]['strokes'][n-1][2:], end)
                     self.assertEqual(catalog[c]['strokes'][n-1][2:], end)
 
+    def test_exposed_starts_sweeps_and_hook_ends(self):
+        # Each pair uses the outline of its own stroke, including the upward flick.
+        cases = [('茫', 6, 0, [56.11, 187.44]), ('裁', 12, 1, [183.88, 71.98]),
+                 ('六', 3, 1, [54.58, 187.58]), ('己', 3, 1, [180.97, 154.33])]
+        catalog = load_catalog(HERE/'combined.json')['glyphs']
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            generated = generate(font, ''.join(c for c, *_ in cases), 400)['glyphs']
+        for c, number, side, target in cases:
+            with self.subTest(character=c):
+                pair = slice(2*side, 2*side+2)
+                self.assertEqual(generated[c]['strokes'][number-1][pair], target)
+                self.assertEqual(catalog[c]['strokes'][number-1][pair], target)
+
     def test_recessed_falling_endpoint_respects_locks_and_shared_points(self):
         catalog = load_catalog(HERE/'combined.json')['glyphs']
         commands = read_json(HERE/'education-source.json')['characters']
