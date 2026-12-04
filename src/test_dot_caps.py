@@ -21,3 +21,14 @@ class DotCapTests(unittest.TestCase):
         for glyph in (catalog['駆'], generated['駆']):
             self.assertEqual({r for pair in glyph['radii'] for r in pair}, {3.06})
             self.assertEqual(glyph['strokes'][0][:2], glyph['strokes'][1][:2])
+
+    def test_curved_terminal_and_tapered_start_use_local_width(self):
+        cases = [('戸', 4, 1, [53.27, 184.05], 4), ('擽', 11, 0, [117.39, 106.74], 3.42)]
+        catalog = load_catalog(HERE/'combined.json')['glyphs']
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            generated = generate(font, '戸擽', 400)['glyphs']
+        for c, n, side, target, radius in cases:
+            for glyph in (catalog[c], generated[c]):
+                with self.subTest(character=c):
+                    self.assertEqual(glyph['strokes'][n-1][2*side:2*side+2], target)
+                    self.assertEqual({r for pair in glyph['radii'] for r in pair}, {radius})

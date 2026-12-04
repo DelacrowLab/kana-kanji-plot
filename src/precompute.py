@@ -197,7 +197,7 @@ def fit_kana(builder, character, *, reviewed):
         stroke, side, _ = RULES[character]
         locked.add(2*(stroke-1) + (side == 'end'))
     center_stroke_axes(glyph, builder.reference[character], locked=locked,
-                       reviewed_character=character if reviewed else None, character=character)
+                       reviewed_character=character if reviewed else None, character=character, kana=True)
     if character in ('ヒ', 'ビ', 'ピ'):
         align_radical(glyph, '匕', [0, 1])
     return glyph
