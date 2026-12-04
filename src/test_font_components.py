@@ -93,6 +93,25 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_kana_and_component_reviews_without_warning_requirement(self):
+        cases = {
+            'YuGothic-Regular': [('ご', 4, 1, [179.66, 70.6]), ('秋', 3, 0, [81.04, 60.68])],
+            'HiraKakuProN-W3': [('ぷ', 3, 0, [52.86, 172.37]), ('針', 3, 0, [66.48, 91.36])],
+        }
+        for path, name in installed_test_fonts():
+            examples = cases[name]
+            with TTCollection(path) as collection:
+                font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
+                text = ''.join(c for c, *_ in examples) + ('鄲' if name == 'YuGothic-Regular' else '')
+                glyphs = generate(font, text, None)['glyphs']
+            for c, stroke, side, expected in examples:
+                with self.subTest(font=name, character=c):
+                    self.assertEqual(glyphs[c]['strokes'][stroke-1][2*side:2*side+2], expected)
+            if name == 'YuGothic-Regular':
+                thin = glyphs['鄲']
+                self.assertEqual(set(np.ravel(thin['radii'])), {3.38})
+                self.assertEqual(thin['strokes'][10], [50.95, 160.0, 133.22, 160.0])
+
     def test_reviewed_gothic_endpoints(self):
         examples = {'YuGothic-Regular': ('観', 3, [49.02, 88.12]),
                     'HiraKakuProN-W3': ('神', 1, [78.43, 49.0])}

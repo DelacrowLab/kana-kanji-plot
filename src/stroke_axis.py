@@ -30,6 +30,12 @@ def measured_endpoints(filename):
 def apply_calibrated_points(record, glyph, ink, trace, *, members=None, expected_radius=None):
     if not record or record['outline'] != hashlib.sha256(glyph['outline'].encode()).hexdigest():
         return
+    adjusted = record.get('adjustedRadius')
+    if adjusted is not None:
+        radii = np.asarray(glyph.get('radii', [[RADIUS, RADIUS]] * len(glyph['strokes'])))
+        if (members is not None or expected_radius is None or not 0 < adjusted < expected_radius
+                or not (np.all(radii == expected_radius) or np.all(radii == adjusted))):
+            return
     updates = []
     for n, side, before, after in record['points']:
         i, j = n-1, 2*side
@@ -39,11 +45,13 @@ def apply_calibrated_points(record, glyph, ink, trace, *, members=None, expected
         if current == after:
             continue
         radius = glyph['radii'][i][side] if 'radii' in glyph else RADIUS
-        if expected_radius is not None and radius != expected_radius:
+        if adjusted is None and expected_radius is not None and radius != expected_radius:
             return
-        if current != before or not disk_fits(ink, np.array(after), radius, margin=0):
+        if current != before or not disk_fits(ink, np.array(after), adjusted or radius, margin=0):
             return
         updates.append((i, side, after))
+    if adjusted is not None:
+        glyph['radii'] = [[adjusted, adjusted] for _ in glyph['strokes']]
     for i, side, after in updates:
         glyph['strokes'][i][2*side:2*side+2] = list(after)
         if trace is not None:

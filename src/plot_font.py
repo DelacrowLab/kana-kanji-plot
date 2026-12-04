@@ -357,7 +357,9 @@ def generate(font, text, weight):
         raise ValueError(f"筆順原本に文字がありません: {''.join(missing_sources)}")
     builder = Builder(font, commands.keys(), commands, weight=weight, normalize=True)
     glyphs = {}
+    font_reviews = gothic_reviews().get(font['name'].getDebugName(6), {})
     for c in characters:
+        issues = []
         try:
             if c in boxes:
                 names = {name for name, _ in boxes[c]}
@@ -413,15 +415,16 @@ def generate(font, text, weight):
                     calibrated_component_points(c, glyph, ink, trace, members=members)
                 issues = review_fit(c, builder.outlines[c], commands[c], types[c], boxes[c],
                                     glyph, trace, ink, fitted)
-                if issues:
-                    record = gothic_reviews().get(font['name'].getDebugName(6), {}).get(c)
-                    if record:
-                        apply_calibrated_points(record, glyph, ink, trace, expected_radius=record['radius'])
-                        roofs = [ids for name, ids in boxes[c] if name == '冖']
-                        issues = check_character(commands[c], glyph['strokes'], roofs,
-                                                 check_spacing=True, check_direction=True)
-                if issues:
-                    glyph['reviewWarnings'] = [{'kind': kind, 'strokes': list(ids)} for kind, ids in issues]
+            record = font_reviews.get(c)
+            if record:
+                apply_calibrated_points(record, glyph, ink, trace if c in boxes else None,
+                                        expected_radius=record['radius'])
+                if c in boxes:
+                    roofs = [ids for name, ids in boxes[c] if name == '冖']
+                    issues = check_character(commands[c], glyph['strokes'], roofs,
+                                             check_spacing=True, check_direction=True)
+            if issues:
+                glyph['reviewWarnings'] = [{'kind': kind, 'strokes': list(ids)} for kind, ids in issues]
             radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))
             for i, (stroke, pair) in enumerate(zip(glyph['strokes'], radii), 1):
                 for xy, radius in zip(np.reshape(stroke, (2, 2)), pair):
