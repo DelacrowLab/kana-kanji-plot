@@ -42,6 +42,28 @@ class BranchAuditTests(unittest.TestCase):
                             (r['stroke'],r['side'])==(stroke,0) for r in rows)
                 self.assertEqual(found, bool(dx), (c, dx))
 
+    def test_caps_and_parallel_bars_without_calibration(self):
+        catalog = references()[0]
+        self.assertFalse(any(r['kind']=='displaced-branch' and r['stroke']==6
+                             for r in inspect('資', 'input', catalog['資'], 4, calibrated=False)))
+        shifted = copy.deepcopy(catalog['廸'])
+        shifted['strokes'][3] = [108.79,105.0,181.73,105.0]
+        flags = inspect('廸', 'input', shifted, 4, calibrated=False)
+        self.assertEqual({(r['stroke'],r['side']) for r in flags if r['kind']=='displaced-bar'},
+                         {(4,0),(4,1)})
+
+    def test_tapered_exposed_tip(self):
+        glyph = copy.deepcopy(references()[0]['属'])
+        glyph['strokes'][11][:2] = [161.73,165.03]
+        def recessed():
+            return [r for r in inspect('属', 'input', glyph, 4, True, calibrated=False)
+                    if r['kind']=='recessed-exposed-cap' and (r['stroke'],r['side'])==(12,0)]
+        finding, = recessed()
+        self.assertGreater(finding['advance'], 1.5)
+        self.assertEqual(finding['radius'], glyph['radii'][11][0])
+        glyph['strokes'][11][:2] = finding['measured']
+        self.assertEqual(recessed(), [])
+
     def test_replay_of_misplaced_contacts(self):
         fixtures = {
             '資': ('noto', [(4,0,[106.68,67.36],[112.87,60.28])]),

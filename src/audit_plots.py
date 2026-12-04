@@ -254,7 +254,7 @@ def inspect(ch, face, glyph, default_radius, deep=False, *, calibrated=True):
             if np.linalg.norm(starts[:2]-starts[2], axis=1).max() < 4:
                 findings.append(issue('review', 'collapsed-box-rows', strokes=[i+1 for i in ids[:3]]))
     findings.extend(left_hook_findings(rows, types, radii, ink))
-    findings.extend(branch_findings(rows, commands, contours, radii))
+    findings.extend(branch_findings(rows, commands, contours, radii, ink, check_caps=deep))
     findings.extend(stem_contacts(rows, types, groups, ink, radii))
     findings.extend(enclosure_findings(rows, types, groups, ink, radii))
     findings.extend(hook_centers(rows, types, groups, ink, radii))
@@ -338,7 +338,7 @@ def new_findings(current, previous):
 def priority(rows):
     if any(row['level']=='error' for row in rows):
         return 0
-    measured = {'displaced-branch', 'enclosure-row', 'hook-tip-center', 'component-analogue', 'left-hook-at-bend', 'recessed-hook', 'stem-below-contact', 'outline-landmark',
+    measured = {'recessed-exposed-cap', 'displaced-bar', 'displaced-branch', 'enclosure-row', 'hook-tip-center', 'component-analogue', 'left-hook-at-bend', 'recessed-hook', 'stem-below-contact', 'outline-landmark',
                 'collapsed-box-rows', 'axis-or-cap', 'terminal-contact', 'roof-center'}
     return 1 if any(row['kind'] in measured for row in rows) else 2
 
