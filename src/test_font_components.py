@@ -140,6 +140,25 @@ class InstalledFontTests(unittest.TestCase):
                 glyph = generate(font, c, None)['glyphs'][c]
                 self.assertEqual(glyph['strokes'][number - 1][2*side:2*side+2], expected)
 
+    def test_ka_hook_and_ketsu_stem_follow_the_selected_face(self):
+        def check_face(font, weight, hook, joined):
+            glyphs = generate(font, '彁吹', weight)['glyphs']
+            self.assertEqual(glyphs['彁']['strokes'][7][2:], hook)
+            strokes = glyphs['吹']['strokes']
+            gap = strokes[5][1] - strokes[4][1]
+            if joined:
+                self.assertLess(abs(gap), 1)
+            else:
+                self.assertGreater(gap, 8)
+
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            check_face(font, 400, [157.9, 107.15], True)
+        hooks = {'YuGothic-Regular': [156.8, 107.6], 'HiraKakuProN-W3': [158.1, 107.5]}
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
+                check_face(font, None, hooks[name], False)
+
     def test_verified_junctions_on_installed_faces(self):
         for path, name in installed_test_fonts():
             with self.subTest(face=name), TTCollection(path) as collection:
