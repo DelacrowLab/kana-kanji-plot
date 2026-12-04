@@ -9,6 +9,9 @@ SOURCE = Path(__file__).resolve().parent.parent / 'sources' / 'component-reviewe
 def apply_glyph_review(character, glyph, record):
     if hashlib.sha256(glyph['outline'].encode()).hexdigest() != record['outline']:
         raise ValueError(f'Recheck component outline: {character}')
+    if 'expectedRadius' in record and any(
+            r != record['expectedRadius'] for pair in glyph['radii'] for r in pair):
+        raise ValueError(f'Recheck hook marker radius: {character}')
     if 'radius' in record:
         before, after = record['radius']
         radii = {r for pair in glyph['radii'] for r in pair}
@@ -29,5 +32,6 @@ def apply_glyph_review(character, glyph, record):
 
 
 def apply_component_review(glyphs):
-    for character, record in json.loads(SOURCE.read_text('utf8')).items():
-        apply_glyph_review(character, glyphs[character], record)
+    for source in (SOURCE, SOURCE.with_name('hook-tips.json')):
+        for character, record in json.loads(source.read_text('utf8')).items():
+            apply_glyph_review(character, glyphs[character], record)

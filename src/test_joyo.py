@@ -23,6 +23,7 @@ class JoyoTests(unittest.TestCase):
         self.assertEqual(set(self.paths), set(self.data['groups']['joyo']))
         repairs = read_json(HERE / 'joyo-glyphs.json')['baseRepairs']
         component_reviews = read_json(SOURCE)
+        hook_reviews = read_json(SOURCE.with_name('hook-tips.json'))
         for c, glyph in base['glyphs'].items():
             for stroke, side, before, after in repairs.get(c, []):
                 pair = slice(0, 2) if side == 'start' else slice(2, 4)
@@ -30,6 +31,8 @@ class JoyoTests(unittest.TestCase):
                 glyph['strokes'][stroke-1][pair] = after
             if c in component_reviews:
                 apply_glyph_review(c, glyph, component_reviews[c])
+            if c in hook_reviews:
+                apply_glyph_review(c, glyph, hook_reviews[c])
             self.assertEqual(self.data['glyphs'][c], glyph, c)
         traces = read_json(HERE / 'joyo-audit.json')
         metrics = read_json(HERE / 'type-metrics.json')['glyphs']

@@ -54,6 +54,15 @@ class ComponentReviewTests(unittest.TestCase):
             points = np.reshape(self.glyphs[character]['strokes'][number-1], (2, 2))
             self.assertGreater(np.linalg.norm(points[1]-points[0]), 14)
 
+    def test_reviewed_hook_tips_match_first_generation(self):
+        records = read_json(SOURCE.with_name('hook-tips.json'))
+        with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
+            result = generate(font, '寸丁', 400)['glyphs']
+        for c, glyph in result.items():
+            for n, side, before, after in records[c]['points']:
+                self.assertEqual(glyph['strokes'][n-1][2:], after)
+                self.assertEqual(self.glyphs[c]['strokes'][n-1][2:], after)
+
     def test_buried_horizontal_starts(self):
         with TTFont(HERE.parent/'assets/NotoSansJP-VF.ttf') as font:
             result = generate(font, '冬移終', 400)['glyphs']
