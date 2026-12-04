@@ -37,6 +37,11 @@ def jis_reviews():
     return {**read_json(SOURCES / 'jis-reviewed.json'), **read_json(SOURCES / 'jis2-reviewed.json')}
 
 
+@lru_cache(maxsize=1)
+def gothic_reviews():
+    return read_json(SOURCES / 'gothic-reviewed.json')
+
+
 def font_weight(font, requested):
     axes = {a.axisTag: a for a in font['fvar'].axes} if 'fvar' in font else {}
     if 'wght' in axes:
@@ -408,6 +413,13 @@ def generate(font, text, weight):
                     calibrated_component_points(c, glyph, ink, trace, members=members)
                 issues = review_fit(c, builder.outlines[c], commands[c], types[c], boxes[c],
                                     glyph, trace, ink, fitted)
+                if issues:
+                    record = gothic_reviews().get(font['name'].getDebugName(6), {}).get(c)
+                    if record:
+                        apply_calibrated_points(record, glyph, ink, trace, expected_radius=record['radius'])
+                        roofs = [ids for name, ids in boxes[c] if name == '冖']
+                        issues = check_character(commands[c], glyph['strokes'], roofs,
+                                                 check_spacing=True, check_direction=True)
                 if issues:
                     glyph['reviewWarnings'] = [{'kind': kind, 'strokes': list(ids)} for kind, ids in issues]
             radii = glyph.get('radii', [[RADIUS, RADIUS]] * len(commands[c]))

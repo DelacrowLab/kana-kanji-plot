@@ -93,6 +93,19 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_reviewed_gothic_endpoints(self):
+        examples = {'YuGothic-Regular': ('観', 3, [49.02, 88.12]),
+                    'HiraKakuProN-W3': ('神', 1, [78.43, 49.0])}
+        fonts = list(installed_test_fonts())
+        if not fonts:
+            self.skipTest('Local Japanese font collections unavailable')
+        for path, name in fonts:
+            character, number, expected = examples[name]
+            with self.subTest(font=name), TTCollection(path) as collection:
+                font = next(face for face in collection.fonts if face['name'].getDebugName(6) == name)
+                glyph = generate(font, character, None)['glyphs'][character]
+                self.assertEqual(glyph['strokes'][number-1][:2], expected)
+
     def test_cli_replays_jis_stroke_and_component_reviews_in_order(self):
         expected = load_catalog(HERE / 'combined.json')['glyphs']
         strokes = {'葦': [9, 10], '譬': [14], '覊': [12, 13, 14, 19, 20],
