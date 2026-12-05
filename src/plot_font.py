@@ -29,6 +29,7 @@ from jis_catalog import level_one, level_two
 from stroke_checks import check_character
 from unreviewed_geometry import center_falling_tip, separate_lower_bar
 from plot_groups import read_groups
+from rei_component import align_rei
 from precompute import Builder, HERE, fit_kana, read_json
 
 
@@ -435,7 +436,9 @@ def generate(font, text, weight):
             if record and (record['points'] or record.get('adjustedRadius')):
                 apply_calibrated_points(record, glyph, ink, trace if c in boxes else None,
                                         expected_radius=record['radius'])
-                if c in boxes:
+            if c in boxes:
+                rei_changed = align_rei(glyph, groups[c], builder.outlines[c].contours, ink, trace)
+                if rei_changed or (record and (record['points'] or record.get('adjustedRadius'))):
                     roofs = [ids for name, ids in boxes[c] if name == '冖']
                     issues = check_character(commands[c], glyph['strokes'], roofs,
                                              check_spacing=True, check_direction=True)

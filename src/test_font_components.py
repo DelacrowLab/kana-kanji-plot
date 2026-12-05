@@ -12,6 +12,7 @@ from car_bamboo import measure_frame
 from catalog_data import load_catalog
 from containment import InkBoundary
 from plot_font import generate, remaining_findings, review_signature
+from rei_component import hook_and_stem
 from precompute import HERE
 from winding_mask import winding_mask
 
@@ -29,6 +30,15 @@ class ComponentGeometryTests(unittest.TestCase):
                         dict(glyph, strokes=[[0, 0, 1, 1], [0, 1, 2, 2]])):
             self.assertEqual(remaining_findings(issues, review, changed, commands), issues)
         self.assertEqual(remaining_findings(issues, review, glyph, commands[::-1]), issues)
+
+    def test_rei_keeps_a_diagonal_lower_form(self):
+        mask = np.zeros((480, 480), dtype=bool)
+        mask[60:66, 60:135] = True
+        for offset in range(54):
+            mask[64+offset, 129-offset:135-offset] = True
+        for offset in range(28):
+            mask[97+offset, 79+offset:85+offset] = True
+        self.assertIsNone(hook_and_stem(mask, [32, 31], 3))
 
     def test_car_frame_requires_four_closed_windows(self):
         mask = np.zeros((240, 240), dtype=bool)
@@ -187,6 +197,20 @@ class InstalledFontTests(unittest.TestCase):
                     glyph = generate(face, '跡', None)['glyphs']['跡']
                     self.assertEqual(glyph['strokes'][3][2:], [78.74, 173.42])
 
+    def assert_printed_rei(self, glyph):
+        hook, upright = glyph['strokes'][3:5]
+        self.assertAlmostEqual(upright[0], upright[2], delta=1)
+        self.assertAlmostEqual(upright[1], hook[1], delta=1)
+        self.assertGreater(hook[2], upright[0] + 10)
+        self.assertGreater(upright[3], hook[3] + 12)
+
+    def test_noto_ryo_uses_printed_hook_and_upright(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyph = generate(font, '領', 400)['glyphs']['領']
+        self.assert_printed_rei(glyph)
+        published = load_catalog(HERE / 'combined.json')['glyphs']['領']
+        self.assertEqual(glyph['strokes'][3:5], published['strokes'][3:5])
+
     def test_reviewed_eye_rows_page_head_and_ai_dots(self):
         fonts = list(installed_test_fonts())
         if not fonts:
@@ -195,7 +219,11 @@ class InstalledFontTests(unittest.TestCase):
             with self.subTest(font=name), TTCollection(path) as collection:
                 face = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
                 glyphs = generate(face, '夐領愛', None)['glyphs']
-                eye = np.array(glyphs['夐']['strokes'])[8:11]
+                upper = np.array(glyphs['夐']['strokes'])
+                self.assertLess(upper[1, 1], upper[2, 1] - 10)
+                np.testing.assert_allclose(upper[1, 2:], upper[4, :2], atol=.1)
+                self.assert_printed_rei(glyphs['領'])
+                eye = upper[8:11]
                 self.assertTrue(np.all(np.diff(eye[:, [1, 3]], axis=0) > 8))
                 end = glyphs['領']['strokes'][6][2:]
                 expected = [144.14, 81.12] if name == 'YuGothic-Regular' else [145.86, 79.75]

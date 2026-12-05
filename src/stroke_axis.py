@@ -15,6 +15,7 @@ from dot_caps import fit_dot_caps, fit_local_caps
 from falling_depth import advance_exposed_ends
 from geometry import SamplingPen, fit_reference, polygon_area, resample, unit
 from winding_mask import winding_mask
+from rei_component import align_rei
 
 
 @lru_cache(maxsize=1)
@@ -279,3 +280,5 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
             record = measured_endpoints(filename).get(key)
             if record:
                 apply_calibrated_points(record, glyph, full, trace, expected_radius=record['expectedRadius'])
+        if reviewed_character:
+            align_rei(glyph, groups, contours, full, trace)
