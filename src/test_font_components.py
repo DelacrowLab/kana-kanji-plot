@@ -187,6 +187,24 @@ class InstalledFontTests(unittest.TestCase):
                     glyph = generate(face, '跡', None)['glyphs']['跡']
                     self.assertEqual(glyph['strokes'][3][2:], [78.74, 173.42])
 
+    def test_reviewed_eye_rows_page_head_and_ai_dots(self):
+        fonts = list(installed_test_fonts())
+        if not fonts:
+            self.skipTest('Local Japanese font collections unavailable')
+        for path, name in fonts:
+            with self.subTest(font=name), TTCollection(path) as collection:
+                face = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(face, '夐領愛', None)['glyphs']
+                eye = np.array(glyphs['夐']['strokes'])[8:11]
+                self.assertTrue(np.all(np.diff(eye[:, [1, 3]], axis=0) > 8))
+                end = glyphs['領']['strokes'][6][2:]
+                expected = [144.14, 81.12] if name == 'YuGothic-Regular' else [145.86, 79.75]
+                np.testing.assert_allclose(end, expected, atol=.05)
+                middle_dot = glyphs['愛']['strokes'][2]
+                roof_y = glyphs['愛']['strokes'][5][1]
+                self.assertLess(middle_dot[1], roof_y - 8)
+                self.assertLessEqual(middle_dot[3], roof_y + 1)
+
     def test_kai_roof_and_lower_contact(self):
         contacts = {'YuGothic-Regular': [163.02, 176.25],
                     'HiraKakuProN-W3': [164.84, 173.98]}
