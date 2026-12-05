@@ -197,6 +197,32 @@ class InstalledFontTests(unittest.TestCase):
                     glyph = generate(face, '跡', None)['glyphs']['跡']
                     self.assertEqual(glyph['strokes'][3][2:], [78.74, 173.42])
 
+    def test_clothing_radical_stem_and_short_diagonals(self):
+        def check(font, weight, text):
+            glyphs = generate(font, text, weight)['glyphs']
+            for character in text:
+                head, _, stem, short, branch = glyphs[character]['strokes'][:5]
+                self.assertAlmostEqual(stem[0], stem[2], delta=1)
+                self.assertGreater(stem[1] - head[3], 25)
+                self.assertGreater(short[0] - short[2], 5)
+                self.assertGreater(short[3] - short[1], 7)
+                self.assertGreater(branch[2] - branch[0], 9)
+                self.assertGreater(branch[3] - branch[1], 12)
+            return glyphs
+
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            result = check(font, 400, '初袖')
+        catalog = load_catalog(HERE / 'combined.json')['glyphs']
+        for c in '初袖':
+            self.assertEqual(result[c]['strokes'][2][:2], catalog[c]['strokes'][2][:2])
+        for path, name in installed_test_fonts():
+            with self.subTest(font=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                result = check(font, None, '初褓襁')
+                if name == 'HiraKakuProN-W3':
+                    self.assertEqual(result['褓']['strokes'][3][:2], [88.55, 113.13])
+                    self.assertEqual({r for pair in result['褓']['radii'] for r in pair}, {3.94})
+
     def assert_printed_rei(self, glyph):
         hook, upright = glyph['strokes'][3:5]
         self.assertAlmostEqual(upright[0], upright[2], delta=1)

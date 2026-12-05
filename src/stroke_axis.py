@@ -23,7 +23,7 @@ def component_records():
     return json.loads(COMPONENT_REVIEW.read_text('utf8'))
 
 
-@lru_cache(maxsize=6)
+@lru_cache(maxsize=8)
 def measured_endpoints(filename):
     return json.loads(COMPONENT_REVIEW.with_name(filename).read_text('utf8'))
 
@@ -280,5 +280,12 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
             record = measured_endpoints(filename).get(key)
             if record:
                 apply_calibrated_points(record, glyph, full, trace, expected_radius=record['expectedRadius'])
+        clothing = measured_endpoints('koromo-reviewed.json').get(key)
+        if clothing:
+            # The standalone fitter and the catalog can start with different marker radii.
+            alternate = clothing.get('alternateFit')
+            if alternate and glyph['radii'][0][0] == alternate['expectedRadius']:
+                clothing = {**clothing, **alternate}
+            apply_calibrated_points(clothing, glyph, full, trace, expected_radius=clothing['expectedRadius'])
         if reviewed_character:
             align_rei(glyph, groups, contours, full, trace)
