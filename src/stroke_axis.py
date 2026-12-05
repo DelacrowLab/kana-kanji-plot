@@ -23,7 +23,7 @@ def component_records():
     return json.loads(COMPONENT_REVIEW.read_text('utf8'))
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=None)
 def measured_endpoints(filename):
     return json.loads(COMPONENT_REVIEW.with_name(filename).read_text('utf8'))
 
@@ -276,7 +276,8 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
                 apply_calibrated_points(record, glyph, full, trace, expected_radius=record['radius'])
         if component and 'initialRadius' in component:
             apply_calibrated_points(component, glyph, full, trace, expected_radius=component['initialRadius'])
-        for filename in ('hook-tips.json', 'branch-reviewed.json', 'exposed-cap-reviewed.json', 'child-joins.json'):
+        for filename in ('hook-tips.json', 'branch-reviewed.json', 'exposed-cap-reviewed.json', 'child-joins.json',
+                         'hoko-reviewed.json'):
             record = measured_endpoints(filename).get(key)
             if record:
                 apply_calibrated_points(record, glyph, full, trace, expected_radius=record['expectedRadius'])

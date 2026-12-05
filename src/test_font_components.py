@@ -223,6 +223,29 @@ class InstalledFontTests(unittest.TestCase):
                     self.assertEqual(result['褓']['strokes'][3][:2], [88.55, 113.13])
                     self.assertEqual({r for pair in result['褓']['radii'] for r in pair}, {3.94})
 
+    def test_hoko_slants_and_neighboring_rei(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            first = generate(font, '矛霧', 400)['glyphs']
+        catalog = load_catalog(HERE / 'combined.json')['glyphs']
+        for char, index in [('矛', 2), ('霧', 10)]:
+            stroke = first[char]['strokes'][index]
+            self.assertEqual(stroke, catalog[char]['strokes'][index])
+            self.assertGreater(stroke[3] - stroke[1], 15)
+
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '務矜', None)['glyphs']
+                first, dot, bar, stem, branch = glyphs['務']['strokes'][:5]
+                self.assertLess(first[3], dot[3])
+                self.assertLess(dot[3], bar[1] - 3)
+                for start in (stem, branch):
+                    self.assertAlmostEqual(start[1], bar[1], delta=1)
+                strokes = glyphs['矜']['strokes']
+                spear, roof, horizontal = strokes[2], strokes[5], strokes[7]
+                self.assertLess(spear[2] + 10, roof[2])
+                self.assertLess(roof[2] + 10, horizontal[0])
+
     def assert_printed_rei(self, glyph):
         hook, upright = glyph['strokes'][3:5]
         self.assertAlmostEqual(upright[0], upright[2], delta=1)
