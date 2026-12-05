@@ -223,6 +223,31 @@ class InstalledFontTests(unittest.TestCase):
                     self.assertEqual(result['褓']['strokes'][3][:2], [88.55, 113.13])
                     self.assertEqual({r for pair in result['褓']['radii'] for r in pair}, {3.94})
 
+    def test_hiragino_mouth_closing_bar_and_foot_stem(self):
+        found = False
+        for path, name in installed_test_fonts():
+            if name != 'HiraKakuProN-W3':
+                continue
+            found = True
+            with TTCollection(path) as collection:
+                face = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(face, '橘鷸蹂路', None)['glyphs']
+            for char, n in [('橘', 16), ('鷸', 12)]:
+                with self.subTest(char=char):
+                    strokes = glyphs[char]['strokes']
+                    left, bottom = strokes[n-3], strokes[n-1]
+                    self.assertAlmostEqual(bottom[1], bottom[3], delta=1)
+                    self.assertGreater(left[3] - bottom[1], 4)
+            for char in '蹂路':
+                with self.subTest(char=char):
+                    stem, short_bar, left_stem, base = glyphs[char]['strokes'][3:7]
+                    self.assertGreater(stem[3] - short_bar[1], 20)
+                    for x, y in [stem[2:], left_stem[2:]]:
+                        base_y = np.interp(x, base[::2], base[1::2])
+                        self.assertAlmostEqual(y, base_y, delta=3)
+        if not found:
+            self.skipTest('Hiragino Kaku Gothic ProN W3 is unavailable')
+
     def test_hoko_slants_and_neighboring_rei(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             first = generate(font, '矛霧', 400)['glyphs']
