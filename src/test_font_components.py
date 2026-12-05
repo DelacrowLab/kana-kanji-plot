@@ -248,6 +248,33 @@ class InstalledFontTests(unittest.TestCase):
         if not found:
             self.skipTest('Hiragino Kaku Gothic ProN W3 is unavailable')
 
+    def test_noto_inner_branch_finishes_inside_frame(self):
+        catalog = load_catalog(HERE / 'combined.json')['glyphs']
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            generated = generate(font, '裔譎檠', 400)['glyphs']
+        for char, number, tip in [('裔', 9, [76.41, 150.54]), ('譎', 15, [123.94, 144.78]),
+                                  ('檠', 7, [87.5, 117.75])]:
+            with self.subTest(char=char):
+                self.assertEqual(generated[char]['strokes'][number-1][2:], tip)
+                self.assertEqual(catalog[char]['strokes'][number-1][2:], tip)
+
+    def test_yu_foot_and_split_tree_junctions(self):
+        for path, name in installed_test_fonts():
+            if name != 'YuGothic-Regular':
+                continue
+            with TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '足欄鷺', None)['glyphs']
+            stem, short_bar, _, sweep = glyphs['足']['strokes'][3:]
+            self.assertGreater(stem[3] - short_bar[1], 30)
+            self.assertGreater(stem[2] - sweep[0], 30)
+            left, right = glyphs['欄']['strokes'][18:20]
+            self.assertEqual(left[:2], right[:2])
+            strokes = glyphs['鷺']['strokes']
+            self.assertGreater(strokes[6][2] - strokes[3][2], 15)
+            return
+        self.skipTest('Yu Gothic Regular is unavailable')
+
     def test_hoko_slants_and_neighboring_rei(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             first = generate(font, '矛霧', 400)['glyphs']

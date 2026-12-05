@@ -277,7 +277,7 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
         if component and 'initialRadius' in component:
             apply_calibrated_points(component, glyph, full, trace, expected_radius=component['initialRadius'])
         for filename in ('hook-tips.json', 'branch-reviewed.json', 'exposed-cap-reviewed.json', 'child-joins.json',
-                         'hoko-reviewed.json'):
+                         'hoko-reviewed.json', 'component-joins-reviewed.json'):
             record = measured_endpoints(filename).get(key)
             if record:
                 apply_calibrated_points(record, glyph, full, trace, expected_radius=record['expectedRadius'])

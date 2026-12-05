@@ -1,0 +1,8 @@
+{
+  "檠": {"outline":"a352960b683edf6edda17f3a15ede99d1a1a0840317d587304039a496d48dd98","expectedRadius":4.0,"points":[[8,1,[87.5,112.0],[87.83,117.83]],[7,1,[87.5,111.0],[87.5,117.75]]]},
+  "壁": {"outline":"869d23c24f54116b7c9823f86edfaf802301a9ee28bd2cde70e28836909e9973","expectedRadius":4.0,"points":[[5,0,[61.94,105.02],[67.17,105.0]]]},
+  "棠": {"outline":"838bcfe65c7008e22585ae39867feeae3d3ce186e3d292bdc5ba6e044a6c19b4","expectedRadius":4.0,"points":[[12,0,[119.75,146.75],[124.93,149.16]]]},
+  "稟": {"outline":"720a1d95efbcb9509e05730664fa20049ed39d4e0c54b8dd6ed818317c283d7f","expectedRadius":4.0,"points":[[13,0,[121.87,155.43],[126.29,158.09]]]},
+  "裔": {"outline":"9e27395a5061440336cecb2f64b1a8a398b62f24e4a82e614d1ffb220529a676","expectedRadius":4.0,"points":[[9,1,[64.6,147.0],[76.41,150.54]]]},
+  "譎": {"outline":"8fd6309f8283b782f99a185396a8dd247c230d58b5b35a4755e653fdacec227d","expectedRadius":4.0,"points":[[15,1,[112.3,142.0],[123.94,144.78]]]}
+}
