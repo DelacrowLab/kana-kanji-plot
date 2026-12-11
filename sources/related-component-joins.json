@@ -48,5 +48,8 @@
   "授": {"outline":"0970ab8e0a471705ad4f13c64e2dae3a06f5c15cb8deb90312189ae61f33a989","expectedRadius":4.0,"points":[[7,1,[167.58,94.17],[165.64,100.25]]]},
   "瞬": {"outline":"bb0c277d9eeed7f6bde9bf36b2ea7f5382ed157f9d70d06c83dfb76e7b7cb273","expectedRadius":4.0,"points":[[9,1,[163.2,86.94],[160.85,93.25]]]},
   "綬": {"outline":"abd9293baf5af9d91a2f2526d5c1ef8109e5bd643e878a998ac4d9d0fde2952b","expectedRadius":4.0,"points":[[10,1,[172.24,91.05],[168.54,99.25]]]},
-  "遥": {"outline":"9f6b3c3fb036a74eb78806e66b9ff8f212144ca92ff317812bb8a834373543c2","expectedRadius":4.0,"points":[[4,1,[161.65,88.46],[157.75,96.0]]]}
+  "遥": {"outline":"9f6b3c3fb036a74eb78806e66b9ff8f212144ca92ff317812bb8a834373543c2","expectedRadius":4.0,"points":[[4,1,[161.65,88.46],[157.75,96.0]]]},
+  "影": {"outline":"0a935571df40d1f07c5aade16067d59d74c8d7d668d9f5cb0e3f1a905034fb51","expectedRadius":4.0,"points":[[15,1,[127.11,181.14],[138.18,187.72]]]},
+  "彫": {"outline":"204f4ed32a790304650d8459fc08a4b0e5e5e25342de08f2256f90d17523bcf9","expectedRadius":4.0,"points":[[11,1,[132.4,182.5],[145.6,186.67]]]},
+  "厖": {"outline":"95c8e10c6f9749333a7139641de8048635b1078b5c0f90159e9c6f4573d797f4","expectedRadius":4.0,"points":[[6,1,[128.96,97.11],[138.37,103.43]]]}
 }

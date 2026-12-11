@@ -116,6 +116,28 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_diagonal_caps_and_crossed_rows_keep_their_own_endpoints(self):
+        with self.subTest(font='Noto Sans JP'), TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyph = generate(font, '影', 400)['glyphs']['影']
+            tip_x, tip_y = glyph['strokes'][14][2:]
+            self.assertGreater(tip_x, 134)
+            self.assertGreater(tip_y, 184)
+        for path, name in installed_test_fonts():
+            with self.subTest(font=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                if name == 'YuGothic-Regular':
+                    rows = generate(font, '囓', None)['glyphs']['囓']['strokes'][3:6]
+                    self.assertLess(abs(rows[1][2] - rows[0][2]), 4)
+                    self.assertLess(rows[0][3], rows[1][3])
+                    self.assertLess(rows[1][3], rows[2][3])
+                else:
+                    glyph = generate(font, '艷', None)['glyphs']['艷']
+                    for start in (1, 5):
+                        for x0, y0, x1, y1 in glyph['strokes'][start:start + 3]:
+                            self.assertGreater(x1 - x0, 10)
+                            self.assertLess(abs(y0 - y1), 1.5)
+                    self.assertEqual(len(set(np.ravel(glyph['radii']))), 1)
+
     def test_claw_diagonals_stay_on_their_own_strokes(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             glyph = generate(font, '湲', 400)['glyphs']['湲']
