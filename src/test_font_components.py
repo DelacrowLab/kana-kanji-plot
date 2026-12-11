@@ -116,6 +116,35 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_mortar_upper_joint_and_boat_interior(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            rows = generate(font, '臼', 400)['glyphs']['臼']['strokes']
+        with self.subTest(face='Noto Sans JP'):
+            self.assertEqual(rows[0][2:], rows[1][:2])
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                if name == 'YuGothic-Regular':
+                    rows = generate(font, '磐', None)['glyphs']['磐']['strokes']
+                    self.assertGreater(rows[3][1], rows[2][1] + 5)
+                    self.assertLess(rows[3][3], rows[4][1] - 7)
+                else:
+                    rows = generate(font, '鬩', None)['glyphs']['鬩']['strokes']
+                    self.assertEqual(rows[10][2:], rows[11][:2])
+                    self.assertLess(rows[11][1], rows[12][1] - 8)
+
+    def test_repeated_ears_keep_separate_rows(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                rows = generate(font, '攝', None)['glyphs']['攝']['strokes']
+                for start in (9, 15):
+                    top, _, first, second, bottom = rows[start:start + 5]
+                    for coordinate in (1, 3):
+                        self.assertLess(top[coordinate] + 7, first[coordinate])
+                        self.assertLess(first[coordinate] + 7, second[coordinate])
+                        self.assertLess(second[coordinate] + 7, bottom[coordinate])
+
     def test_diagonal_caps_and_crossed_rows_keep_their_own_endpoints(self):
         with self.subTest(font='Noto Sans JP'), TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             glyph = generate(font, '影', 400)['glyphs']['影']
