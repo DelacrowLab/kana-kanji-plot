@@ -173,6 +173,16 @@ class InstalledFontTests(unittest.TestCase):
                     self.assertEqual(strokes[left - 1][:2], strokes[fold - 1][:2])
                     self.assertGreater(strokes[middle - 1][1] - strokes[left - 1][1], 8)
 
+    def test_sound_component_keeps_its_right_diagonal(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                vertical, top_bar, left_dot, diagonal, lower_bar = generate(
+                    font, '響', None)['glyphs']['響']['strokes'][11:16]
+                self.assertGreater(diagonal[0] - vertical[0], 20)
+                self.assertAlmostEqual(diagonal[1], top_bar[1], delta=2)
+                self.assertAlmostEqual(diagonal[3], lower_bar[1], delta=2)
+
     def test_ken_fold_ends_at_the_middle_bar_junction(self):
         def check(font, weight):
             glyph = generate(font, '圏', weight)['glyphs']['圏']
