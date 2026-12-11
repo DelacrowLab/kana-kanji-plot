@@ -116,6 +116,49 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_rain_dots_and_wing_diagonals_reach_their_own_strokes(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            rain = generate(font, '鱈', 400)['glyphs']['鱈']
+        with self.subTest(face='Noto Sans JP'):
+            # Measure the exposed left edge of this bar on the printed outline.
+            from fontTools.svgLib.path import parse_path
+            from geometry import SamplingPen
+            pen = SamplingPen()
+            parse_path(rain['outline'], pen)
+            mask = winding_mask([np.asarray(path) for path in pen.paths], 480, 2)
+            x, y = rain['strokes'][15][:2]
+            row = mask[round(2 * y)]
+            last_empty = np.flatnonzero(row[:round(2 * x)] == 0)[-1]
+            clearance = x - (last_empty + 1) / 2
+            self.assertLess(abs(clearance - rain['radii'][15][0]), 1)
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                if name == 'YuGothic-Regular':
+                    rows = generate(font, '翩', None)['glyphs']['翩']['strokes']
+                    self.assertGreater(rows[11][1] - rows[10][1], 35)
+                    self.assertGreater(rows[14][1] - rows[13][1], 35)
+                else:
+                    glyphs = generate(font, '瀚靆', None)['glyphs']
+                    rows = glyphs['瀚']['strokes']
+                    self.assertGreater(rows[15][1] - rows[14][1], 25)
+                    self.assertGreater(rows[15][3] - rows[14][3], 25)
+                    outer, shoulder, stem = glyphs['靆']['strokes'][1:4]
+                    self.assertEqual(outer[:2], shoulder[:2])
+                    self.assertLess(outer[0] + 20, stem[0])
+                    self.assertLess(abs(outer[2] - outer[0]), 1)
+
+    def test_ba_leather_component_preserves_its_three_rows(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            strokes = generate(font, '霸', 400)['glyphs']['霸']['strokes']
+        turn, middle, lower = strokes[13:16]
+        self.assertGreater(turn[3] - turn[1], 10)
+        self.assertEqual(turn[2:], middle[2:])
+        self.assertEqual(middle[1], middle[3])
+        self.assertGreater(lower[1] - middle[1], 10)
+        self.assertLess(lower[0], middle[0])
+        self.assertGreater(lower[2], middle[2])
+
     def test_mortar_upper_joint_and_boat_interior(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             rows = generate(font, '臼', 400)['glyphs']['臼']['strokes']
