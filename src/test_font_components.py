@@ -116,6 +116,38 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_frame_closure_uses_the_bottom_row_and_outer_walls(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '堺相', None)['glyphs']
+                left, fold, divider, middle, bottom = glyphs['堺']['strokes'][3:8]
+                self.assertGreater(bottom[3] - middle[3], 15)
+                self.assertLess(abs(bottom[0] - left[0]), 2)
+                self.assertLess(abs(bottom[1] - bottom[3]), 2)
+                self.assertEqual(fold[2:], bottom[2:])
+                self.assertGreater(bottom[2] - divider[0], 15)
+
+                # In 相 the right side of 目 visibly continues past its closing bar.
+                fold = glyphs['相']['strokes'][5]
+                bottom = glyphs['相']['strokes'][8]
+                self.assertGreater(fold[3] - bottom[3], 6)
+                self.assertLess(abs(fold[2] - bottom[2]), 2)
+
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            strokes = generate(font, '旧', 400)['glyphs']['旧']['strokes']
+            for horizontal in strokes[3:5]:
+                self.assertLess(abs(strokes[2][2] - horizontal[2]), 1)
+            self.assertGreater(strokes[2][3] - strokes[4][3], 6)
+
+    def test_noto_ran_keeps_its_three_horizontal_rows(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            strokes = generate(font, '欄', 400)['glyphs']['欄']['strokes']
+        fold, middle, bottom = strokes[14:17]
+        self.assertGreater(middle[1] - fold[1], 8)
+        self.assertGreater(bottom[1] - middle[1], 8)
+        self.assertEqual(fold[2:], bottom[2:])
+
     def test_ken_fold_ends_at_the_middle_bar_junction(self):
         def check(font, weight):
             glyph = generate(font, '圏', weight)['glyphs']['圏']
