@@ -132,5 +132,7 @@
   "裲": {"outline":"1d9a063dd4ca228f601493cde93226cba2e56798a078eef5ba1d5cada8720aef","expectedRadius":3.68,"points":[],"alternateFit":{"expectedRadius":3.68,"points":[[2,1,[50.54,145.73],[50.36,145.91]],[11,0,[131.07,112.28],[124.28,112.5]]]}},
   "豎": {"outline":"bca81d25d89db1434d80d213d42929fdcc683fc0b3cf43499bd8397b28071f74","expectedRadius":3.86,"points":[],"alternateFit":{"expectedRadius":3.86,"points":[[4,1,[101.0,91.12],[111.5,91.0]]]}},
   "蹣": {"outline":"6a38563e752c6a12a38a8a1432b311c5a1b515fc5c1f49f7498ed2b374844f94","expectedRadius":3.54,"points":[],"alternateFit":{"expectedRadius":3.54,"points":[[16,0,[130.71,131.31],[123.89,132.0]]]}},
-  "鑒": {"outline":"e60ab405b963988522edc2d8cdc626a068bd06fd44e23ddc998575716b59366e","expectedRadius":4.0,"points":[],"alternateFit":{"expectedRadius":4.0,"points":[[4,1,[100.0,97.23],[109.5,96.75]],[5,1,[102.0,97.25],[109.5,96.75]]]}}
+  "鑒": {"outline":"e60ab405b963988522edc2d8cdc626a068bd06fd44e23ddc998575716b59366e","expectedRadius":4.0,"points":[],"alternateFit":{"expectedRadius":4.0,"points":[[4,1,[100.0,97.23],[109.5,96.75]],[5,1,[102.0,97.25],[109.5,96.75]]]}},
+  "素": {"outline":"61449b8e0c5bb635ce5aaad660b5c9d98a952830d000c680888dd6d187beb967","expectedRadius":3.54,"points":[],"alternateFit":{"expectedRadius":3.54,"points":[[6,1,[144.64,115.74],[178.7,151.5]]]}},
+  "繁": {"outline":"ddbc724cc6b547da6b247a2ff2646d4ae645f25ca32f282294cfc6ad5c86db9e","expectedRadius":3.73,"points":[],"alternateFit":{"expectedRadius":3.73,"points":[[12,1,[141.45,132.28],[176.1,160.5]]]}}
 }

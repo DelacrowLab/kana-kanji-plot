@@ -183,6 +183,32 @@ class InstalledFontTests(unittest.TestCase):
                 self.assertAlmostEqual(diagonal[1], top_bar[1], delta=2)
                 self.assertAlmostEqual(diagonal[3], lower_bar[1], delta=2)
 
+    def test_silk_folds_finish_at_separate_junctions(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '糸線蘿', None)['glyphs']
+                for character, offset in (('糸', 0), ('線', 0), ('蘿', 8)):
+                    with self.subTest(character=character):
+                        first, second, dot, upright = glyphs[character]['strokes'][offset:offset+4]
+                        self.assertLess(first[3], upright[1] - 6)
+                        self.assertGreater(second[2], upright[0] + 9)
+                        self.assertLess(abs(second[3] - upright[1]), 9)
+                        self.assertLess(abs(second[2] - (dot[0] + dot[2])/2), 8)
+
+    def test_noto_compact_silk_bars_reach_the_right_slant(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyphs = generate(font, '素繁', 400)['glyphs']
+        for character, offset in (('素', 4), ('繁', 10)):
+            second, dot, upright = glyphs[character]['strokes'][offset+1:offset+4]
+            with self.subTest(character=character):
+                self.assertGreater(second[2] - upright[0], 12)
+                self.assertLess(abs(second[3] - upright[1]), 6)
+                fraction = (second[3] - dot[1]) / (dot[3] - dot[1])
+                self.assertGreater(fraction, 0)
+                self.assertLess(fraction, 1)
+                self.assertAlmostEqual(second[2], dot[0] + fraction*(dot[2]-dot[0]), delta=4)
+
     def test_ken_fold_ends_at_the_middle_bar_junction(self):
         def check(font, weight):
             glyph = generate(font, '圏', weight)['glyphs']['圏']
