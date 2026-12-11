@@ -258,6 +258,39 @@ class InstalledFontTests(unittest.TestCase):
                 self.assertEqual(generated[char]['strokes'][number-1][2:], tip)
                 self.assertEqual(catalog[char]['strokes'][number-1][2:], tip)
 
+    def test_noto_raku_white_slant_meets_top_bar(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            generated = generate(font, '楽', 400)['glyphs']
+        for glyph in (generated['楽'], load_catalog(HERE / 'combined.json')['glyphs']['楽']):
+            slant, shaft = glyph['strokes'][:2]
+            self.assertGreater(slant[2] - shaft[0], 12)
+
+    def test_hiragino_component_endpoints(self):
+        for path, name in installed_test_fonts():
+            if name != 'HiraKakuProN-W3':
+                continue
+            with TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '跿蕗粨奪', None)['glyphs']
+            stem, short_bar = glyphs['跿']['strokes'][10:12]
+            with self.subTest(char='跿'):
+                self.assertGreater(stem[3] - short_bar[1], 20)
+            branch = glyphs['蕗']['strokes'][12]
+            left_box = glyphs['蕗']['strokes'][4]
+            with self.subTest(char='蕗'):
+                self.assertGreater(branch[0] - left_box[2], 15)
+            upper, slant, _, lower = glyphs['粨']['strokes'][6:10]
+            with self.subTest(char='粨'):
+                self.assertAlmostEqual(slant[1], upper[3], delta=1)
+                self.assertAlmostEqual(slant[3], lower[1], delta=1)
+                self.assertGreater(slant[0] - slant[2], 4)
+            left, _, _, central, middle = glyphs['奪']['strokes'][4:9]
+            with self.subTest(char='奪'):
+                self.assertAlmostEqual(middle[0], left[2], delta=1)
+                self.assertGreater(central[2] - middle[0], 20)
+            return
+        self.skipTest('Hiragino Kaku Gothic ProN W3 is unavailable')
+
     def test_yu_white_cap_and_running_stem(self):
         for path, name in installed_test_fonts():
             if name != 'YuGothic-Regular':

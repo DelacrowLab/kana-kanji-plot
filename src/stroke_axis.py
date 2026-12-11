@@ -281,12 +281,14 @@ def center_stroke_axes(glyph, commands, trace=None, *, locked=(), reviewed_chara
             record = measured_endpoints(filename).get(key)
             if record:
                 apply_calibrated_points(record, glyph, full, trace, expected_radius=record['expectedRadius'])
-        clothing = measured_endpoints('koromo-reviewed.json').get(key)
-        if clothing:
-            # The standalone fitter and the catalog can start with different marker radii.
-            alternate = clothing.get('alternateFit')
-            if alternate and glyph['radii'][0][0] == alternate['expectedRadius']:
-                clothing = {**clothing, **alternate}
-            apply_calibrated_points(clothing, glyph, full, trace, expected_radius=clothing['expectedRadius'])
+        for filename in ('koromo-reviewed.json', 'related-component-joins.json'):
+            record = measured_endpoints(filename).get(key)
+            if record:
+                # The CLI and the catalog can start from different fitted coordinates.
+                apply_calibrated_points(record, glyph, full, trace, expected_radius=record['expectedRadius'])
+                alternate = record.get('alternateFit')
+                if alternate:
+                    apply_calibrated_points({**record, **alternate}, glyph, full, trace,
+                                            expected_radius=alternate['expectedRadius'])
         if reviewed_character:
             align_rei(glyph, groups, contours, full, trace)
