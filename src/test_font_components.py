@@ -265,6 +265,28 @@ class InstalledFontTests(unittest.TestCase):
             slant, shaft = glyph['strokes'][:2]
             self.assertGreater(slant[2] - shaft[0], 12)
 
+    def test_running_stem_and_sweep_use_separate_junctions(self):
+        fonts = list(installed_test_fonts())
+        if not fonts:
+            self.skipTest('Yu Gothic and Hiragino Kaku Gothic are unavailable')
+        for path, name in fonts:
+            with self.subTest(font=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                stem, bar, left, sweep = generate(font, '超', None)['glyphs']['超']['strokes'][3:7]
+                self.assertGreater(stem[3] - bar[1], 25)
+                self.assertLess(abs(sweep[0] - left[0]), 6)
+                self.assertGreater(stem[2] - sweep[0], 15)
+
+    def test_yu_short_tailed_bird_spans_all_four_rows(self):
+        for path, name in installed_test_fonts():
+            if name == 'YuGothic-Regular':
+                with TTCollection(path) as collection:
+                    font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                    strokes = generate(font, '進', None)['glyphs']['進']['strokes']
+                self.assertAlmostEqual(strokes[4][3], strokes[7][1], delta=1.5)
+                return
+        self.skipTest('Yu Gothic Regular is unavailable')
+
     def test_hiragino_component_endpoints(self):
         for path, name in installed_test_fonts():
             if name != 'HiraKakuProN-W3':
