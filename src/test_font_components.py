@@ -116,6 +116,34 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_ken_fold_ends_at_the_middle_bar_junction(self):
+        def check(font, weight):
+            glyph = generate(font, '圏', weight)['glyphs']['圏']
+            fold, bar = glyph['strokes'][8:10]
+            self.assertGreater(bar[1] - fold[1], 12)
+            self.assertEqual(fold[2:], bar[2:])
+
+            # Measure the right wall across the white gap above the junction.
+            from fontTools.svgLib.path import parse_path
+            from geometry import SamplingPen
+            pen = SamplingPen()
+            parse_path(glyph['outline'], pen)
+            mask = winding_mask([np.asarray(path) for path in pen.paths], 480, 2)
+            row = mask[round(fold[1] + bar[1])]
+            x = round(2 * bar[2])
+            self.assertTrue(row[x])
+            left = np.flatnonzero(row[:x] == 0)[-1] + 1
+            right = x + np.flatnonzero(row[x:] == 0)[0] - 1
+            self.assertLess(abs(bar[2] - (left + right) / 4), 1.25)
+
+        with self.subTest(face='Noto Sans JP'), TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            check(font, 400)
+            fold, bar = generate(font, '己', 400)['glyphs']['己']['strokes'][:2]
+            self.assertGreater(fold[3] - bar[3], 6)
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                check(next(f for f in collection.fonts if f['name'].getDebugName(6) == name), None)
+
     def test_rain_dots_and_wing_diagonals_reach_their_own_strokes(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             rain = generate(font, '鱈', 400)['glyphs']['鱈']
