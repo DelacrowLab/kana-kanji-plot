@@ -148,6 +148,31 @@ class InstalledFontTests(unittest.TestCase):
         self.assertGreater(bottom[1] - middle[1], 8)
         self.assertEqual(fold[2:], bottom[2:])
 
+    def test_inner_frames_keep_their_own_rows_in_initial_generation(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyphs = generate(font, '油画賓袖', 400)['glyphs']
+        for character, fold, middle in (('油', 5, 7), ('賓', 10, 11), ('袖', 7, 9)):
+            with self.subTest(character=character):
+                glyph = glyphs[character]
+                self.assertGreater(glyph['strokes'][middle - 1][1] -
+                                   glyph['strokes'][fold - 1][1], 8)
+        strokes = glyphs['画']['strokes']
+        self.assertLess(strokes[1][1], strokes[4][1] - 8)
+        self.assertAlmostEqual(strokes[1][1], strokes[2][1], delta=1)
+
+    def test_yu_yuzu_and_sode_start_at_the_top_of_the_frame(self):
+        for path, name in installed_test_fonts():
+            if name != 'YuGothic-Regular':
+                continue
+            with TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '柚袖', None)['glyphs']
+            for character, left, fold, middle in (('柚', 5, 6, 8), ('袖', 6, 7, 9)):
+                with self.subTest(character=character):
+                    strokes = glyphs[character]['strokes']
+                    self.assertEqual(strokes[left - 1][:2], strokes[fold - 1][:2])
+                    self.assertGreater(strokes[middle - 1][1] - strokes[left - 1][1], 8)
+
     def test_ken_fold_ends_at_the_middle_bar_junction(self):
         def check(font, weight):
             glyph = generate(font, '圏', weight)['glyphs']['圏']
