@@ -258,6 +258,23 @@ class InstalledFontTests(unittest.TestCase):
                 self.assertEqual(generated[char]['strokes'][number-1][2:], tip)
                 self.assertEqual(catalog[char]['strokes'][number-1][2:], tip)
 
+    def test_yu_white_cap_and_running_stem(self):
+        for path, name in installed_test_fonts():
+            if name != 'YuGothic-Regular':
+                continue
+            with TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '擽跿集', None)['glyphs']
+            slant, upright = glyphs['擽']['strokes'][3:5]
+            self.assertGreater(slant[2] - upright[0], 6)
+            stem, bar = glyphs['跿']['strokes'][10:12]
+            self.assertGreater(stem[3] - bar[1], 20)
+            upright, _, top = glyphs['集']['strokes'][1:4]
+            self.assertAlmostEqual(upright[0], upright[2], delta=1)
+            np.testing.assert_allclose(upright[:2], top[:2], atol=1)
+            return
+        self.skipTest('Yu Gothic Regular is unavailable')
+
     def test_yu_foot_and_split_tree_junctions(self):
         for path, name in installed_test_fonts():
             if name != 'YuGothic-Regular':
