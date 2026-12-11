@@ -116,6 +116,24 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_claw_diagonals_stay_on_their_own_strokes(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyph = generate(font, '湲', 400)['glyphs']['湲']
+        with self.subTest(face='Noto Sans JP'):
+            self.assertEqual(glyph['strokes'][3][2:], glyph['strokes'][4][:2])
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                face = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(face, '爵稱', None)['glyphs']
+                for x0, y0, x1, y1 in glyphs['爵']['strokes'][1:3]:
+                    self.assertGreater(x1 - x0, 3)
+                    self.assertGreater(y1 - y0, 8)
+                    self.assertLessEqual(y1, glyphs['爵']['strokes'][4][1] + 2)
+                top, sweep = glyphs['稱']['strokes'][5:7]
+                self.assertEqual(top[2:], sweep[:2])
+                self.assertGreater(sweep[0] - sweep[2], 8)
+                self.assertLess(sweep[3], glyphs['稱']['strokes'][7][3] + 20)
+
     def test_kana_and_component_reviews_without_warning_requirement(self):
         cases = {
             'YuGothic-Regular': [('ご', 4, 1, [179.66, 70.6]), ('秋', 3, 0, [81.04, 60.68])],

@@ -39,5 +39,14 @@
   "慫": {"outline":"83c72ef881f0a37938b5d167bbf8243f9b4a98d85d841299ddd73ddf4f638739","expectedRadius":4.0,"points":[[3,0,[73.76,88.78],[71.25,92.69]]]},
   "樅": {"outline":"95846db035761921710033951a1dc0a77b17e4ac9a0e984cdb51e0c09f4bed35","expectedRadius":4.0,"points":[[7,0,[108.5,104.41],[109.25,100.72]]]},
   "膺": {"outline":"872a97a7a3b2ca5f6742ea74add1b10194eb77c5c8e9383833662be86d8ae40d","expectedRadius":3.11,"points":[[5,0,[99.98,77.99],[94.0,83.86]]]},
-  "薇": {"outline":"324f02425fa5cd04bacbd36b7f4cd9f1da8a5ba0302c8c0ec8f3d851ee9a0d37","expectedRadius":4.0,"points":[[6,0,[74.18,114.66],[68.88,123.77]]]}
+  "薇": {"outline":"324f02425fa5cd04bacbd36b7f4cd9f1da8a5ba0302c8c0ec8f3d851ee9a0d37","expectedRadius":4.0,"points":[[6,0,[74.18,114.66],[68.88,123.77]]]},
+  "淫": {"outline":"a89481ed8c44618a7fb977d4475aadc8556e976bcc6128235f3637e16a8a124d","expectedRadius":4.0,"points":[[4,1,[113.38,61.16],[110.05,63.91]],[5,0,[110.92,60.74],[110.05,63.91]]]},
+  "殍": {"outline":"44564beb9aabbffd3df89a66d089b7d33148ae8fa282f4903e46964be7ee77fe","expectedRadius":4.0,"points":[[5,1,[135.25,59.0],[124.95,60.14]],[6,0,[125.4,57.35],[124.95,60.14]]]},
+  "湲": {"outline":"67f0da24b50b77a8f35c035ef704c67efb1446b47eb6c4275f9b98fef9a16888","expectedRadius":4.0,"points":[[4,1,[118.25,60.15],[108.43,59.68]],[5,0,[109.25,57.06],[108.43,59.68]]]},
+  "溪": {"outline":"3f9e7a47b11583fc2b95b65ea2a8f5f3ff596867b06ba729b890abe9d62c5bb6","expectedRadius":4.0,"points":[[4,1,[110.85,58.26],[107.19,60.89]],[5,0,[108.64,57.9],[107.19,60.89]]]},
+  "辭": {"outline":"061a056bd3c9f5b646a2f725902e1a8a979cb14025f832c15c7e35b3befbe91f","expectedRadius":3.31,"points":[[1,1,[73.5,56.0],[62.89,59.04]],[2,0,[63.75,56.32],[62.89,59.04]]]},
+  "授": {"outline":"0970ab8e0a471705ad4f13c64e2dae3a06f5c15cb8deb90312189ae61f33a989","expectedRadius":4.0,"points":[[7,1,[167.58,94.17],[165.64,100.25]]]},
+  "瞬": {"outline":"bb0c277d9eeed7f6bde9bf36b2ea7f5382ed157f9d70d06c83dfb76e7b7cb273","expectedRadius":4.0,"points":[[9,1,[163.2,86.94],[160.85,93.25]]]},
+  "綬": {"outline":"abd9293baf5af9d91a2f2526d5c1ef8109e5bd643e878a998ac4d9d0fde2952b","expectedRadius":4.0,"points":[[10,1,[172.24,91.05],[168.54,99.25]]]},
+  "遥": {"outline":"9f6b3c3fb036a74eb78806e66b9ff8f212144ca92ff317812bb8a834373543c2","expectedRadius":4.0,"points":[[4,1,[161.65,88.46],[157.75,96.0]]]}
 }
