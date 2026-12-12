@@ -209,6 +209,30 @@ class InstalledFontTests(unittest.TestCase):
                 self.assertLess(fraction, 1)
                 self.assertAlmostEqual(second[2], dot[0] + fraction*(dot[2]-dot[0]), delta=4)
 
+    def test_endpoints_keep_separate_contacts_in_insect_and_dotted_roof(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                if name == 'YuGothic-Regular':
+                    strokes = generate(font, '虫', None)['glyphs']['虫']['strokes']
+                    upright, rising, dot = (strokes[n-1] for n in (4, 5, 6))
+                    self.assertGreater(rising[2] - upright[2], 28)
+                    self.assertLess(abs(rising[2] - (dot[0]+dot[2])/2), 10)
+                else:
+                    strokes = generate(font, '癸', None)['glyphs']['癸']['strokes']
+                    dot, upper_bar = strokes[1], strokes[5]
+                    self.assertLess(dot[2], upper_bar[0])
+                    self.assertLess(dot[3], upper_bar[1] - 6)
+
+    def test_noto_finishes_turtle_crossbar_and_pig_sweep(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            glyphs = generate(font, '鬮壕', 400)['glyphs']
+        strokes = glyphs['鬮']['strokes']
+        self.assertGreater(strokes[22][2] - strokes[16][2], 20)
+        strokes = glyphs['壕']['strokes']
+        self.assertGreater(strokes[11][2] - strokes[2][2], 10)
+        self.assertGreater(strokes[11][3] - strokes[2][3], 2)
+
     def test_ken_fold_ends_at_the_middle_bar_junction(self):
         def check(font, weight):
             glyph = generate(font, '圏', weight)['glyphs']['圏']

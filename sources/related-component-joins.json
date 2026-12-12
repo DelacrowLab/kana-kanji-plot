@@ -134,5 +134,9 @@
   "蹣": {"outline":"6a38563e752c6a12a38a8a1432b311c5a1b515fc5c1f49f7498ed2b374844f94","expectedRadius":3.54,"points":[],"alternateFit":{"expectedRadius":3.54,"points":[[16,0,[130.71,131.31],[123.89,132.0]]]}},
   "鑒": {"outline":"e60ab405b963988522edc2d8cdc626a068bd06fd44e23ddc998575716b59366e","expectedRadius":4.0,"points":[],"alternateFit":{"expectedRadius":4.0,"points":[[4,1,[100.0,97.23],[109.5,96.75]],[5,1,[102.0,97.25],[109.5,96.75]]]}},
   "素": {"outline":"61449b8e0c5bb635ce5aaad660b5c9d98a952830d000c680888dd6d187beb967","expectedRadius":3.54,"points":[],"alternateFit":{"expectedRadius":3.54,"points":[[6,1,[144.64,115.74],[178.7,151.5]]]}},
-  "繁": {"outline":"ddbc724cc6b547da6b247a2ff2646d4ae645f25ca32f282294cfc6ad5c86db9e","expectedRadius":3.73,"points":[],"alternateFit":{"expectedRadius":3.73,"points":[[12,1,[141.45,132.28],[176.1,160.5]]]}}
+  "繁": {"outline":"ddbc724cc6b547da6b247a2ff2646d4ae645f25ca32f282294cfc6ad5c86db9e","expectedRadius":3.73,"points":[],"alternateFit":{"expectedRadius":3.73,"points":[[12,1,[141.45,132.28],[176.1,160.5]]]}},
+  "鬮": {"outline":"2aeffb794ffd317bb8036202d078240cea65e630b286521e5a38891213cb83cd","expectedRadius":2.67,"points":[[23,1,[128.04,172.14],[160.52,168.38]]]},
+  "誓": {"outline":"2ef5038a2234666c98679f05f468648c091a3e0155ff0a03a01a6757f5d58161","expectedRadius":3.62,"points":[],"alternateFit":{"expectedRadius":3.63,"points":[[8,1,[116.04,111.51],[162.07,111.5]]],"adjustedRadius":3.62}},
+  "壕": {"outline":"514310e5e30b7fa8ef17468979fae0480ce2ed1c4cda7c353dfce40a15adf842","expectedRadius":4.0,"points":[[12,1,[86.51,140.89],[101.15,145.24]]]},
+  "簿": {"outline":"06b8ca0da193eda155bfc90ee819316422083938cc63e475245887242ee609e0","expectedRadius":4.0,"points":[],"alternateFit":{"expectedRadius":4.0,"points":[[11,1,[100.5,128.0],[100.5,145.5]],[12,1,[182.0,128.0],[182.0,145.5]],[14,0,[100.5,128.0],[100.5,145.5]],[14,1,[182.0,128.0],[182.0,145.5]]]}}
 }
