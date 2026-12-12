@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="author" content="DelacrowLab">
   <title>筆順プロット</title>
   <style>
     :root {
@@ -46,9 +47,12 @@
     #tools-slot { border-left: 1px solid var(--line); }
     #count, #classification, figcaption, th, small, output, footer { color: var(--muted); }
     #count, #classification, figcaption { font-size: 13px; }
-    .search { gap: 12px; padding: 7px 12px; margin-top: 4px; }
+    .search { container-type: inline-size; gap: 12px; padding: 7px 12px; margin-top: 4px; }
     .search svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
-    .search input { width: 100%; min-width: 0; border: 0; font-size: 19px; background: transparent; }
+    .search input { width: 100%; min-width: 0; border: 0; font-size: 19px; line-height: 28.5px; background: transparent; }
+    @media (min-width: 821px) {
+      .search input { font-size: clamp(13px, calc((100cqi - 36px) / var(--columns, 1)), 19px); }
+    }
     .search:focus-within { outline: 2px solid #3a5766; outline-offset: 2px; }
     .search input:focus { outline: none; }
     .search:has([aria-invalid="true"]) { border-color: #aa1e26; }
@@ -108,7 +112,9 @@
     .glyph-list button[aria-pressed="true"] { background: var(--selected); color: var(--ink); border: 2px solid #657479; }
     .glyph-list button:focus-visible { outline-offset: -2px; }
     .detail { padding: 24px clamp(18px,3vw,44px); display: flex; flex-direction: column; }
-    #metadata { font-size: 42px; text-align: left; line-height: 1.3; }
+    .detail .heading > div { flex: 1; min-width: 0; container-type: inline-size; }
+    #metadata { font-size: 42px; font-size: clamp(20px, calc(98cqi / var(--columns, 1)), 42px);
+      text-align: left; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
     .detail nav button { width: 44px; font: 24px/1 sans-serif; }
     .detail nav { gap: 0; }
     .detail nav button { border-radius: 0; }
@@ -186,11 +192,12 @@
     #save #export-png { border-top-color: #737b7d; }
     #save small { font-size: 12px; font-weight: 400; }
     footer { padding: 3px 20px; background: var(--paper); }
-    #credits-open { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left;
+    #credits-open { display: flex; width: 100%; align-items: center; gap: 5px; text-align: left; white-space: nowrap;
       border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 8px 0;
       font-size: 13px; color: var(--muted); background: transparent; }
     #credits-open:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
     #credits-open svg { width: 16px; height: 16px; }
+    #credits-open span { margin-left: auto; font: 500 11px/1.4 system-ui, sans-serif; }
     #credits { margin: auto; padding: 22px 24px 24px; width: min(480px,calc(100% - 36px));
       border-radius: 3px; line-height: 1.75; opacity: 0; transform: translateY(5px);
       transition: opacity 160ms ease, transform 160ms ease, display 160ms allow-discrete, overlay 160ms allow-discrete; }
@@ -236,7 +243,7 @@
         <div class="heading"><h2 id="catalog-title">文字一覧</h2><span id="count"></span></div>
         <div class="search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
-          <input id="character" aria-label="表示する文字" placeholder="1〜5文字" value="木" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="status">
+          <input id="character" aria-label="表示する文字" placeholder="1〜8文字" title="空白を除いて8文字まで" value="木" autocomplete="off" spellcheck="false" aria-describedby="status">
         </div>
         <p id="status" role="status"></p>
         <div class="group-picker">
@@ -321,6 +328,7 @@
     <footer>
       <button type="button" id="credits-open" aria-haspopup="dialog" aria-controls="credits">
         <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.5v1.2"/></svg>収録文字と出典
+        <span>DelacrowLab</span>
       </button>
     </footer>
   </main>
@@ -332,6 +340,7 @@
     <div class="heading"><h2 id="credits-title">収録文字と出典</h2>
       <button type="button" id="credits-close" aria-label="閉じる" autofocus>×</button>
     </div>
+        <p>制作　<strong>DelacrowLab</strong></p>
         <p>教育漢字の学年は文部科学省の<a href="https://www.mext.go.jp/content/20230120-mxt_kyoiku02-100002604_01.pdf#page=44" target="_blank" rel="noopener noreferrer">学年別漢字配当表</a>に従っています。</p>
         <p>常用漢字2,136字、<a href="https://www.jpo.go.jp/system/process/shutugan/pcinfo/make/document/doc_rules/100121338.pdf" target="_blank" rel="noopener noreferrer">JIS第1水準・第2水準</a>をそれぞれ2,965字・3,390字、ひらがな88字、カタカナ93字を収録。重複を除いて計6,540字です。JISの各水準の一覧は区点順です。教育漢字以外の1,110字は文化庁の<a href="https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/joyokanjihyo_sakuin/" target="_blank" rel="noopener noreferrer">常用漢字表の代表音訓索引</a>順です。濁音・半濁音、小書き、旧仮名、繰り返し記号を含みます。</p>
         <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。</p>
@@ -348,7 +357,7 @@
     const dotColor = document.getElementById('dot-color');
     const dotSize = document.getElementById('dot-size');
     const categories = document.getElementById('categories');
-    const MAX_CHARACTERS = 5;
+    const MAX_CHARACTERS = 8;
     const appendMode = document.getElementById('append-mode');
     const input = document.getElementById('character');
     const preview = document.getElementById('preview');
@@ -393,6 +402,7 @@
     const choices = new Map();
     let lastAppended = '';
     let activeCharacter = '';
+    let activeLetters = [];
     let composing = false;
     const fontNames = {noto: 'Noto Sans JP Regular', yu: '游ゴシック Regular', hira: 'ヒラギノ角ゴ ProN W3'};
     const plots = {yu: new Map(), hira: new Map()};
@@ -429,10 +439,17 @@
 
     const inputAliases = {叱:'𠮟', 剥:'剝', 填:'塡', 頬:'頰'};
     function normalizeInput(text) {
-      const trimmed = text.trim();
-      const fullWidth = trimmed.replace(/[\uFF66-\uFF9F]+/gu, part => part.normalize('NFKC'));
+      const fullWidth = text.replace(/[\uFF66-\uFF9F]+/gu, part => part.normalize('NFKC'));
       const composed = fullWidth.replace(/[ぁ-ゖゝァ-ヺヽ][\u3099\u309a]/gu, pair => pair.normalize('NFC'));
       return composed.replace(/[叱剥填頬]/gu, ch => DATA.glyphs[ch] ? ch : inputAliases[ch]);
+    }
+
+    function isSpace(ch) {
+      return ch === ' ' || ch === '　';
+    }
+
+    function lettersOnly(text) {
+      return Array.from(text).filter(ch => !isSpace(ch));
     }
 
     function svgNode(name, attrs = {}) {
@@ -443,19 +460,25 @@
 
     function layoutRun(text) {
       const frame = DATA.viewBox;
-      const chars = Array.from(text);
-      if (chars.length <= 1) {
-        return {width: frame, height: frame, items: chars.map(ch => ({ch, dx: 0, dy: 0}))};
-      }
       const metrics = DATA.typesetting;
+      const em = frame - 2 * metrics.padding;
+      const single = lettersOnly(text).length === 1;
+      const items = [];
       let pen = 0;
-      const items = chars.map(ch => {
-        const [advance, offsetX, offsetY] = plotFont === 'noto' ? metrics.glyphs[ch] : plots[plotFont].get(ch).metrics;
-        const item = {ch, dx: pen + offsetX, dy: offsetY};
-        pen += advance;
-        return item;
-      });
-      return {width: pen + 2 * metrics.padding, height: frame, items};
+      for (const ch of text) {
+        if (isSpace(ch)) {
+          pen += ch === ' ' ? em / 2 : em;
+        } else if (single) {
+          // Preserve the original square and centered outline with or without outer spaces.
+          items.push({ch, dx: pen, dy: 0});
+          pen += em;
+        } else {
+          const [advance, offsetX, offsetY] = plotFont === 'noto' ? metrics.glyphs[ch] : plots[plotFont].get(ch).metrics;
+          items.push({ch, dx: pen + offsetX, dy: offsetY});
+          pen += advance;
+        }
+      }
+      return {width: items.length ? pen + 2 * metrics.padding : frame, height: frame, items};
     }
 
     function pointPercent() {
@@ -475,7 +498,7 @@
       run.items.forEach(({ch, dx, dy}, position) => {
         const glyph = displayedGlyph(ch);
         const multiple = run.items.length > 1;
-        const transform = multiple ? {transform: `translate(${dx} ${dy})`} : {};
+        const transform = multiple || dx || dy ? {transform: `translate(${dx} ${dy})`} : {};
         const suffix = multiple ? '-' + (position + 1) : '';
         letter.append(svgNode('path', {id: '字形' + suffix, d: glyph.outline, 'fill-rule': 'nonzero', ...transform}));
         for (const [index, coords] of glyph.strokes.entries()) {
@@ -499,7 +522,7 @@
 
     function describePreview() {
       saveResult.textContent = '';
-      const characters = Array.from(activeCharacter);
+      const characters = activeLetters;
       if (!characters.length) {
         classification.textContent = '';
         pngState.textContent = '表示中の状態';
@@ -519,7 +542,7 @@
     function updatePreview() {
       describePreview();
       const figure = preview.closest('figure');
-      figure.classList.toggle('multiple', run.items.length > 1);
+      figure.classList.toggle('multiple', run.width > DATA.viewBox);
       figure.style.maxWidth = (440 * run.width / DATA.viewBox) + 'px';
       preview.parentElement.style.aspectRatio = run.width + ' / ' + run.height;
       preview.setAttribute('viewBox', `0 0 ${run.width} ${run.height}`);
@@ -569,7 +592,7 @@
         visibleLetters = visibleLetters.filter(ch => readingKey(readings[ch]).startsWith(prefix));
       }
       grid.replaceChildren(...visibleLetters.map(ch => choices.get(ch)));
-      const selected = choices.get(Array.from(activeCharacter).at(-1));
+      const selected = choices.get(activeLetters.at(-1));
       setCatalogTabStop(selected?.parentElement === grid ? selected : grid.firstElementChild);
       document.getElementById('no-results').hidden = visibleLetters.length !== 0;
     }
@@ -596,7 +619,7 @@
     function revealSelection() {
       cancelAnimationFrame(scrollFrame);
       scrollFrame = requestAnimationFrame(() => {
-        const selected = choices.get(Array.from(activeCharacter).at(-1));
+        const selected = choices.get(activeLetters.at(-1));
         if (!selected || !catalog.clientHeight || !selected.offsetHeight) return;
         const item = selected.getBoundingClientRect();
         const bounds = catalog.getBoundingClientRect();
@@ -657,32 +680,33 @@
 
     function updateNavigation() {
       const letters = navigationLetters();
-      const index = letters.indexOf(activeCharacter);
-      prev.parentElement.hidden = Array.from(activeCharacter).length > 1;
+      const index = letters.indexOf(activeLetters[0]);
+      prev.parentElement.hidden = activeLetters.length > 1;
       prev.disabled = index <= 0;
       next.disabled = index < 0 || index >= letters.length - 1;
     }
 
     function moveCharacter(offset) {
       const letters = navigationLetters();
-      if (!activeCharacter) return;
-      const target = letters[letters.indexOf(activeCharacter) + offset];
-      if (target) chooseCharacter(target);
+      if (activeLetters.length !== 1) return;
+      const target = letters[letters.indexOf(activeLetters[0]) + offset];
+      if (target) chooseCharacter(activeCharacter.replace(activeLetters[0], target));
     }
 
     function updateCharacter() {
       lastAppended = '';
       if (composing) return;
       const value = normalizeInput(input.value);
-      const chars = Array.from(value);
+      const chars = lettersOnly(value);
       const unknown = chars.find(ch => !Object.hasOwn(DATA.glyphs, ch));
       const valid = chars.length > 0 && chars.length <= MAX_CHARACTERS && !unknown;
-      for (const ch of activeCharacter) choices.get(ch)?.setAttribute('aria-pressed', 'false');
+      for (const ch of activeLetters) choices.get(ch)?.setAttribute('aria-pressed', 'false');
       if (activeCharacter !== value) {
         selectedStroke = 0;
         rows.closest('.table-box').scrollTop = 0;
       }
       activeCharacter = valid ? value : '';
+      activeLetters = valid ? chars : [];
       const current = ++revision;
       const missing = valid && plotFont !== 'noto'
         ? [...new Set(chars)].filter(ch => !plots[plotFont].has(ch)) : [];
@@ -694,12 +718,15 @@
       activeGroup = jisCollection[activeGroup] ?? activeGroup;
       exportButton.disabled = !ready;
       pngButton.disabled = !ready;
-      input.setAttribute('aria-invalid', String(Boolean(value && !valid)));
-      status.classList.toggle('is-error', Boolean(value && !valid));
+      input.setAttribute('aria-invalid', String(Boolean(chars.length && !valid)));
+      status.classList.toggle('is-error', Boolean(chars.length && !valid));
       metadata.textContent = valid ? value : '字形';
+      const columns = valid ? Array.from(value).length : 2;
+      metadata.style.setProperty('--columns', columns);
+      input.style.setProperty('--columns', columns);
       if (valid) {
-        if (chars.length === 1 && !catalogGroups[catalogGroup].includes(value)) setCatalog(activeGroup);
-        if (chars.length === 1 && reading.value && !visibleLetters.includes(value)) {
+        if (chars.length === 1 && !catalogGroups[catalogGroup].includes(chars[0])) setCatalog(activeGroup);
+        if (chars.length === 1 && reading.value && !visibleLetters.includes(chars[0])) {
           reading.value = '';
           renderCatalog();
         }
@@ -711,11 +738,11 @@
         status.textContent = ready ? value + 'の始点・終点を表示しました。' : blank.textContent;
         revealSelection();
       } else if (chars.length > MAX_CHARACTERS) {
-        status.textContent = `表示できるのは${MAX_CHARACTERS}文字までです。`;
+        status.textContent = `空白を除いて${MAX_CHARACTERS}文字まで表示できます。`;
       } else if (unknown) {
         status.textContent = '「' + unknown + '」は収録されていません。';
       } else {
-        status.textContent = `収録文字を${MAX_CHARACTERS}文字まで入力できます。`;
+        status.textContent = `空白を除いて${MAX_CHARACTERS}文字まで入力できます。`;
       }
       updateNavigation();
       showCoordinates();
@@ -770,12 +797,18 @@
       return new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml;charset=utf-8' });
     }
 
+    function exportName(text) {
+      // Keep long runs of spaces out of filenames, including the entries in a ZIP.
+      return text.length > 20 ? lettersOnly(text).join('') : text;
+    }
+
     function saveBlob(blob, character, extension, font = plotFont) {
       const url = URL.createObjectURL(blob);
       const download = document.createElement('a');
-      const codepoint = Array.from(character, ch => ch.codePointAt(0).toString(16).toUpperCase()).join('-');
+      const name = exportName(character);
+      const codepoint = Array.from(name, ch => ch.codePointAt(0).toString(16).toUpperCase()).join('-');
       download.href = url;
-      download.download = `筆順プロット-${character}-U${codepoint}${font === 'noto' ? '' : '-' + fontNames[font]}.${extension}`;
+      download.download = `筆順プロット-${name}-U${codepoint}${font === 'noto' ? '' : '-' + fontNames[font]}.${extension}`;
       document.body.append(download);
       download.click();
       download.remove();
@@ -858,8 +891,8 @@
           const images = [true, false].map(visible => makeExportSvg(character, true, visible));
           const [withLetter, withoutLetter] = await Promise.all(images.map(renderPng));
           const zip = await zipPngs([
-            {name: character + '-文字あり.png', png: withLetter},
-            {name: character + '-文字なし.png', png: withoutLetter},
+            {name: exportName(character) + '-文字あり.png', png: withLetter},
+            {name: exportName(character) + '-文字なし.png', png: withoutLetter},
           ]);
           saveBlob(zip, character, 'zip', font);
         } else {
@@ -899,9 +932,9 @@
       button.setAttribute('aria-pressed', 'false');
       button.addEventListener('click', () => {
         const prefix = appendMode.checked ? normalizeInput(input.value) : '';
-        const letters = Array.from(prefix);
-        if (appendMode.checked && lastAppended === character && letters.at(-1) === character) {
-          chooseCharacter(letters.slice(0, -1).join(''));
+        const letters = lettersOnly(prefix);
+        if (appendMode.checked && lastAppended === character && prefix.endsWith(character)) {
+          chooseCharacter(prefix.slice(0, -character.length));
           return;
         }
         lastAppended = '';

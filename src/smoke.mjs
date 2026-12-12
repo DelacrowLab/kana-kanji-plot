@@ -217,7 +217,7 @@ try {
       const cell = rows.querySelectorAll('tr')[stroke-1].cells[1+side];
       assert(cell.textContent === [x,y].map(v => v.toFixed(1)).join(', '), 'junction table ' + ch);
     }
-    for (const [raw, normalized] of [['か\\u3099','が'],['ﾊﾟ','パ'],['ｳﾞ','ヴ'],['  あ  ','あ']]) {
+    for (const [raw, normalized] of [['か\\u3099','が'],['ﾊﾟ','パ'],['ｳﾞ','ヴ'],['  あ  ','  あ  ']]) {
       enter(raw);
       assert(meta.textContent === normalized, 'normalization failed for ' + raw);
     }
@@ -263,7 +263,7 @@ try {
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Home', bubbles: true}));
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
     assert(document.activeElement === sixth.children[1] && tabStops()[0] === sixth.children[1], 'arrow navigation');
-    assert(input.placeholder === '1〜5文字' && input.getAttribute('aria-label') && !document.querySelector('label[for="character"]'), 'compact, accessible character input');
+    assert(input.placeholder === '1〜8文字' && !input.hasAttribute('maxlength') && input.getAttribute('aria-label') && !document.querySelector('label[for="character"]'), 'compact, accessible character input');
     enter('');
     chooseGroup('every');
     appendMode.click();
@@ -283,13 +283,36 @@ try {
     assert(input.value === '人人', 'manual input clears previous catalog click');
     appendMode.click(); tap('人'); tap('人');
     assert(input.value === '人', 'replace mode preserves repeated selection');
-    enter('森木木森木');
+    assert(document.querySelector('footer').textContent.includes('DelacrowLab') &&
+      document.querySelector('#credits').textContent.includes('DelacrowLab'), 'missing HTML credit');
+    enter('あおいうえお');
+    assert(preview.querySelectorAll('path').length === 6, 'six letters accepted');
+    enter(' 木　');
+    assert(preview.viewBox.baseVal.width === 489 && preview.querySelector('path').getCTM() &&
+      preview.querySelector('path').transform.baseVal.getItem(0).matrix.e === 83 &&
+      !prev.parentElement.hidden && !svg.disabled, 'single letter and outer spaces');
+    next.click();
+    assert(input.value.startsWith(' ') && input.value.endsWith('　') && input.value !== ' 木　', 'navigation keeps spaces');
+    enter('木  木　木');
+    const xs = [...preview.querySelectorAll('path')].map(path => path.transform.baseVal.getItem(0).matrix.e);
+    assert(xs.length === 3 && Math.abs(xs[1]-xs[0]-332) < 0.001 && Math.abs(xs[2]-xs[1]-332) < 0.001, 'space widths');
+    enter('森 木木　森木人心 ');
+    appendMode.click();
+    tap('𠮟');
+    const eight = '森 木木　森木人心 𠮟';
+    assert(input.value === eight && preview.viewBox.baseVal.width === 1734 &&
+      classification.textContent.startsWith('8文字') && document.querySelectorAll('.row-group').length === 8 &&
+      [...document.querySelectorAll('.row-group')].at(-1).textContent === '8文字目　𠮟', 'eight letters with spaces');
+    tap('𠮟');
+    assert(input.value === '森 木木　森木人心 ', 'undo keeps trailing space');
+    tap('𠮟');
+    appendMode.click();
     chooseGroup('grade6');
     appendMode.click();
     sixth.children[1].click();
     assert(status.classList.contains('is-error'), 'append limit warning');
     appendMode.click();
-    assert(!status.classList.contains('is-error') && !sixth.hidden && meta.textContent === '森木木森木', 'stale append warning');
+    assert(!status.classList.contains('is-error') && !sixth.hidden && meta.textContent === eight, 'stale append warning');
     enter('森');
     assert(meta.textContent === '森' && document.querySelectorAll('#rows tr').length === 12 && !document.getElementById('grade1').hidden && document.getElementById('grade1').children.length === 80, 'grade 1 lookup failed');
     document.querySelector('#rows button[value="12"]').click();
@@ -298,7 +321,7 @@ try {
     assert(markers('始点').firstChild.id === '始点-2', 'stroke switch failed');
     meta.click();
     assert(!document.querySelector('#rows [aria-pressed="true"]') && markers('始点').children.length === 12, 'outside click must clear stroke selection');
-    for (const invalid of ['麒麟龘','ab','あおいうえお','', '<b>']) {
+    for (const invalid of ['麒麟龘','ab','あおいうえおかきく','あおい　うえお かきく',' 　','', '<b>']) {
       enter(invalid);
       assert(svg.disabled && png.disabled && !preview.querySelector('path'), 'invalid input was displayed: ' + invalid);
     }
@@ -490,7 +513,19 @@ try {
     await fs.rename(path.join(downloads,'筆順プロット-鬱木-U9B31-6728.png'),path.join(work,label + '.png'));
   }
   if (archived.get('鬱木-文字あり.png').equals(archived.get('鬱木-文字なし.png'))) throw Error('identical PNG variants');
-  await run(`chooseCharacter('木心きゃく')`);
+  await run(`(async () => {
+    chooseCharacter('木 木　木木木木木木');
+    const xml = new DOMParser().parseFromString(await makeExportSvg(activeCharacter, false).text(), 'image/svg+xml');
+    const first = xml.getElementById('字形-1'), last = xml.getElementById('字形-8');
+    if (xml.documentElement.getAttribute('width') !== '8255' || xml.querySelectorAll('path').length !== 8 ||
+        xml.querySelectorAll('circle').length !== 64 ||
+        Math.abs(last.transform.baseVal.getItem(0).matrix.e - first.transform.baseVal.getItem(0).matrix.e - 1411) > 0.001 ||
+        last.getAttribute('transform') !== xml.getElementById('始点-8-1').getAttribute('transform'))
+      throw new Error('eight-letter SVG spacing or numbering');
+    const bitmap = await createImageBitmap(await renderPng(makeExportSvg(activeCharacter, true)));
+    if (bitmap.width !== 8255 || bitmap.height !== 1200) throw new Error('eight-letter PNG spacing');
+    bitmap.close();
+  })()`);
   for (const [name, width, height] of [['desktop',1280,860],['mobile',390,844]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     if (!await run(`document.documentElement.scrollWidth <= innerWidth`)) throw new Error(`horizontal overflow at ${name} size`);
