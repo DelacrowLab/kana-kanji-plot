@@ -51,8 +51,12 @@
     .search svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
     .search input { width: 100%; min-width: 0; border: 0; font-size: 19px; line-height: 28.5px; background: transparent; }
     @media (min-width: 821px) {
-      .search input { font-size: clamp(13px, calc((100cqi - 36px) / var(--columns, 1)), 19px); }
+      .search input { font-size: clamp(13px, calc((100cqi - 53px) / var(--columns, 1)), 19px); }
     }
+    #clear-character { display: grid; place-items: center; flex: none; width: 36px; min-height: 40px;
+      margin: -6px -9px -6px -10px; padding: 0; border: 0; background: transparent; color: var(--muted); }
+    #clear-character:hover { color: var(--ink); }
+    #clear-character svg { stroke-linecap: round; stroke-width: 2; }
     .search:focus-within { outline: 2px solid #3a5766; outline-offset: 2px; }
     .search input:focus { outline: none; }
     .search:has([aria-invalid="true"]) { border-color: #aa1e26; }
@@ -257,7 +261,10 @@
         <div class="heading"><h2 id="catalog-title">文字一覧</h2><span id="count"></span></div>
         <div class="search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
-          <input id="character" aria-label="表示する文字" placeholder="1〜8文字" title="空白を除いて8文字まで" value="木" autocomplete="off" spellcheck="false" aria-describedby="status">
+          <input id="character" aria-label="表示する文字" placeholder="1〜8文字" title="空白を除いて8文字まで" autocomplete="off" spellcheck="false" aria-describedby="status">
+          <button id="clear-character" type="button" aria-label="入力をすべて消す" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
         </div>
         <p id="status" role="status"></p>
         <div class="group-picker">
@@ -272,7 +279,7 @@
     </aside>
     <section class="detail" aria-labelledby="metadata">
       <div class="heading">
-        <div><p id="classification"></p><h2 id="metadata">木</h2></div>
+        <div><p id="classification"></p><h2 id="metadata"></h2></div>
         <nav aria-label="同じ分類の文字">
           <button id="prev" aria-label="前の字">‹</button>
           <button id="next" aria-label="次の字">›</button>
@@ -378,6 +385,7 @@
     const MAX_CHARACTERS = 8;
     const appendMode = document.getElementById('append-mode');
     const input = document.getElementById('character');
+    const clearInput = document.getElementById('clear-character');
     const preview = document.getElementById('preview');
     const status = document.getElementById('status');
     const blank = document.getElementById('blank');
@@ -739,7 +747,8 @@
       pngButton.disabled = !ready;
       input.setAttribute('aria-invalid', String(Boolean(chars.length && !valid)));
       status.classList.toggle('is-error', Boolean(chars.length && !valid));
-      metadata.textContent = valid ? value : '字形';
+      metadata.textContent = activeCharacter;
+      clearInput.hidden = !input.value;
       const columns = valid ? Array.from(value).length : 2;
       metadata.style.setProperty('--columns', columns);
       input.style.setProperty('--columns', columns);
@@ -1124,6 +1133,10 @@
     }
     panel.addEventListener('close', () => { if (!panel.open) restorePanels(); });
     compact.addEventListener('change', () => { if (panel.open) panel.close(); });
+    clearInput.addEventListener('click', () => {
+      chooseCharacter('');
+      input.focus();
+    });
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.isComposing && !composing && event.keyCode !== 229 && activeCharacter && panel.open) {
         event.preventDefault();

@@ -96,7 +96,7 @@ try {
   await cdp('Emulation.setFocusEmulationEnabled', {enabled: true});
   await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
   await cdp('Page.navigate', { url: pathToFileURL(html).href });
-  await eventually(() => run(`document.readyState === 'complete' && !!document.querySelector('#preview path')`), 'App unavailable or UI failed to start');
+  await eventually(() => run(`document.readyState === 'complete' && !!document.querySelector('#every button')`), 'App unavailable or UI failed to start');
 
   const tested = await run(`(() => {
     const assert = (want, message) => { if (!want) throw new Error(message); };
@@ -124,6 +124,17 @@ try {
     const toolSections = [...document.querySelectorAll('#tools-slot > section')];
     assert(toolSections.at(-1).id === 'stroke-panel', 'stroke list must be last');
     assert(document.getElementById('every') && groupSelect.textContent.includes('全て'), 'initial catalog');
+    const clear = document.getElementById('clear-character');
+    const empty = () => !input.value && !meta.textContent && !preview.querySelector('path') &&
+      !document.querySelector('#rows tr') && svg.disabled && png.disabled && clear?.hidden;
+    assert(empty(), 'start with an empty input and no glyph heading');
+    enter('木　心');
+    assert(!clear.hidden && preview.querySelectorAll('path').length === 2, 'clear button for multi-letter input');
+    clear.click();
+    assert(empty() && document.activeElement === input, 'clear all and return focus to input');
+    enter('abc');
+    clear.click();
+    assert(empty() && !status.classList.contains('is-error'), 'clear invalid input');
     const sheet = preview.closest('.sheet');
     assert(getComputedStyle(sheet).backgroundImage === 'none', 'white preview');
     const saveTop = png.getBoundingClientRect().top;
