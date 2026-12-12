@@ -79,14 +79,31 @@
       box-shadow: inset 0 0 0 1px rgb(0 0 0 / 20%); outline: 1px solid var(--line); outline-offset: 2px; }
     .color-well:focus-within::before { outline: 2px solid #3a5766; outline-offset: 3px; }
     .color-well input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-    .background { padding: 0; border: 0; margin: 8px 0 12px; }
-    .background legend { font-size: 13px; margin-bottom: 5px; }
-    .background div { display: flex; }
-    .background label { position: relative; flex: 1; cursor: pointer; }
-    .background input { position: absolute; opacity: 0; }
-    .background span { display: grid; place-content: center; min-height: 44px; border: 1px solid var(--line); }
-    .background label:first-child span { border-radius: 2px 0 0 2px; }
-    .background label:last-child span { border-radius: 0 2px 2px 0; }
+    .background { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .paper-switch { display: flex; align-items: center; color: var(--muted); font-size: 13px; }
+    .paper-switch label { display: grid; place-items: center; height: 44px; cursor: pointer; }
+    .paper-switch [data-paper="white"] { width: 28px; }
+    .paper-switch [data-paper="transparent"] { width: 40px; }
+    .paper-switch:has(input:not(:checked)) [data-paper="white"],
+    .paper-switch:has(:checked) [data-paper="transparent"] { color: var(--ink); font-weight: 640; }
+    #transparent-paper { appearance: none; position: relative; width: 44px; height: 44px;
+      border: 0; background: transparent; cursor: pointer; }
+    #transparent-paper::before, #transparent-paper::after { content: ""; position: absolute; border-radius: 12px; }
+    #transparent-paper::before { inset: 11px 2px; background: var(--selected); border: 1px solid #899194; }
+    #transparent-paper::after { width: 16px; height: 16px; top: 14px; left: 5px; background: var(--muted); }
+    #transparent-paper:checked::before { background: var(--accent); border-color: var(--accent); }
+    #transparent-paper:checked::after { transform: translateX(18px); background: var(--paper); }
+    #transparent-paper:focus-visible { outline: none; }
+    #transparent-paper:focus-visible::before { outline: 2px solid #3a5766; outline-offset: 3px; }
+    @media (prefers-reduced-motion: no-preference) {
+      #transparent-paper::before { transition: background-color 150ms ease, border-color 150ms ease; }
+      #transparent-paper::after { transition: transform 150ms ease, background-color 150ms ease; }
+    }
+    @media (forced-colors: active) {
+      #transparent-paper::before { border-color: ButtonText; }
+      #transparent-paper::after { forced-color-adjust: none; background: ButtonText; }
+      #transparent-paper:checked::after { background: ButtonText; }
+    }
     @font-face { font-family: PlotNotoLabel; src: url(data:font/woff;base64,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) format("woff"); }
     @font-face { font-family: PlotYuLabel; src: local("YuGothic-Regular"), url("font-plots/yu/label.woff") format("woff"); }
     @font-face { font-family: PlotHiraLabel; src: local("HiraKakuProN-W3"), url("font-plots/hira/label.woff") format("woff"); }
@@ -97,8 +114,6 @@
     #font-picker > label { display: block; font-size: 13px; margin-bottom: 5px; }
     #font-picker button { text-align: left; overflow-wrap: anywhere; }
     #font-picker > button::after { flex-shrink: 0; }
-    .background input:checked + span { background: var(--selected); border-color: #657479; font-weight: 640; }
-    .background input:focus-visible + span { outline: 2px solid #3a5766; outline-offset: -3px; }
     .row-group th { position: static; padding: 5px 8px; background: var(--surface); font-weight: 640; }
     figure.multiple { width: 100%; }
     .mobile-actions { gap: 6px; flex-wrap: wrap; }
@@ -122,7 +137,7 @@
     .glyph-list button { border-radius: 0; }
     figure { width: min(100%,440px); margin: auto; padding: 15px 0; }
     .sheet { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); background: var(--paper); }
-    body:has(input[name="paper"][value="transparent"]:checked) .sheet {
+    body:has(#transparent-paper:checked) .sheet {
       background-image: conic-gradient(#e5e8e7 25%, white 0 50%, #e5e8e7 0 75%, white 0);
       background-size: 20px 20px;
     }
@@ -177,7 +192,6 @@
       main aside { overflow-y: auto; }
       #tools-slot { padding-block: 18px; }
       #tools-slot .ruled { padding-top: 11px; margin-top: 11px; }
-      #tools-slot .background { margin-bottom: 3px; }
       #tools-slot { scrollbar-gutter: stable; }
       .table-box { height: clamp(130px,calc(100svh - 585px),38svh); }
     }
@@ -306,10 +320,14 @@
       </section>
       <section id="save" aria-labelledby="save-title">
         <h2 id="save-title" class="ruled">保存</h2>
-        <fieldset class="background"><legend>保存時の背景</legend>
-          <div><label><input type="radio" name="paper" value="transparent"><span>透明</span></label>
-          <label><input type="radio" name="paper" id="white-paper" value="white" checked><span>白</span></label></div>
-        </fieldset>
+        <div class="background">
+          <span>保存時の背景</span>
+          <div class="paper-switch">
+            <label for="transparent-paper" data-paper="white">白</label>
+            <input id="transparent-paper" type="checkbox" role="switch" aria-label="保存時の背景を透明にする">
+            <label for="transparent-paper" data-paper="transparent">透明</label>
+          </div>
+        </div>
         <label class="png-pair-setting"><input type="checkbox" id="png-pair">PNGを文字あり・なしの2枚で保存（ZIP）</label>
         <button id="export-png"><span class="save-format"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2.75v9m-3.5-3.5L10 11.75l3.5-3.5M3 12.25v4h14v-4"/></svg>PNG</span> <small id="png-state">表示中の状態</small></button>
         <button id="export"><span class="save-format"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2.75v9m-3.5-3.5L10 11.75l3.5-3.5M3 12.25v4h14v-4"/></svg>SVG</span> <small>全画・レイヤー別</small></button>
@@ -366,6 +384,7 @@
     const metadata = document.getElementById('metadata');
     const exportButton = document.getElementById('export');
     const pngButton = document.getElementById('export-png');
+    const transparentPaper = document.getElementById('transparent-paper');
     const pngPair = document.getElementById('png-pair');
     const showLetter = document.getElementById('show-letter');
     const tone = document.getElementById('tone');
@@ -790,7 +809,7 @@
         layer.setAttributeNS(INKSCAPE, 'inkscape:label', layer.id);
       }
       root.append(title, credits);
-      if (document.getElementById('white-paper').checked) {
+      if (!transparentPaper.checked) {
         root.append(svgNode('rect', {id: '背景', width: layout.width, height: layout.height, fill: '#fff'}));
       }
       root.append(letter, dots);
@@ -1141,8 +1160,12 @@
       dotColor.parentElement.style.setProperty('--chosen-color', dotColor.value);
       updatePreview();
     });
-    for (const radio of document.querySelectorAll('[name="paper"]')) {
-      radio.addEventListener('change', () => { saveResult.textContent = ''; });
+    transparentPaper.addEventListener('change', () => { saveResult.textContent = ''; });
+    for (const label of transparentPaper.labels) {
+      label.addEventListener('click', event => {
+        // Clicking a named side selects it even when the switch is already there.
+        if (transparentPaper.checked === (label.dataset.paper === 'transparent')) event.preventDefault();
+      });
     }
     pngPair.addEventListener('change', describePreview);
     const fontOptions = document.getElementById('font-options');

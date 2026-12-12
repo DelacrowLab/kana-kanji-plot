@@ -117,17 +117,23 @@ try {
     };
     assert(document.title === '筆順プロット' && !document.querySelector('header, h1'), 'title mismatch');
     assert(document.getElementById('tone').value === '25', 'default opacity');
-    assert(document.getElementById('white-paper').checked, 'default white paper');
+    const background = document.querySelector('#save input[type="checkbox"][role="switch"]');
+    assert(background && !background.checked && background.getAttribute('aria-label').includes('透明'),
+      'expected a transparent background switch, initially off');
     assert(dotSize.valueAsNumber === (Number(dotSize.min) + Number(dotSize.max)) / 2 && pointPercent() === 100, 'slider midpoint');
     const toolSections = [...document.querySelectorAll('#tools-slot > section')];
     assert(toolSections.at(-1).id === 'stroke-panel', 'stroke list must be last');
     assert(document.getElementById('every') && groupSelect.textContent.includes('全て'), 'initial catalog');
     const sheet = preview.closest('.sheet');
     assert(getComputedStyle(sheet).backgroundImage === 'none', 'white preview');
-    document.querySelector('[name="paper"][value="transparent"]').click();
-    assert(getComputedStyle(sheet).backgroundImage.includes('gradient'), 'transparency preview');
-    document.getElementById('white-paper').click();
-    assert(getComputedStyle(sheet).backgroundImage === 'none', 'white preview not restored');
+    const saveTop = png.getBoundingClientRect().top;
+    background.click();
+    assert(background.checked && getComputedStyle(sheet).backgroundImage.includes('gradient'), 'transparency preview');
+    assert(png.getBoundingClientRect().top === saveTop, 'switch moved the export buttons');
+    document.querySelector('[data-paper="transparent"]').click();
+    assert(background.checked, 'transparent label must not undo the selection');
+    document.querySelector('[data-paper="white"]').click();
+    assert(!background.checked && getComputedStyle(sheet).backgroundImage === 'none', 'white preview not restored');
     assert([png,svg].every(button => button.querySelector('.save-format svg')), 'missing save icon');
     assert(document.querySelector('#stroke-panel .heading small').textContent === '240 × 240', 'coordinate dimensions');
     chooseGroup('common');
@@ -366,7 +372,7 @@ try {
     return [starts.children.length, ends.children.length];
   })()`);
   await fs.writeFile(path.join(work, 'affinity-test-pa.svg'), file);
-  await run(`document.querySelector('[name="paper"][value="transparent"]').click(); document.getElementById('export-png').click()`, true);
+  await run(`document.querySelector('[data-paper="transparent"]').click(); document.getElementById('export-png').click()`, true);
   const pngBytes = await readDownload('パ', 'png');
   const pngVerified = await run(`(async () => {
     const image = new Image();
@@ -418,7 +424,7 @@ try {
     size.value = '150'; size.dispatchEvent(new Event('input'));
     color.value = '#256599'; color.dispatchEvent(new Event('input'));
     document.querySelector('#rows button[value="5"]').click();
-    const white = document.getElementById('white-paper');
+    const white = document.querySelector('[data-paper="white"]');
     white.click();
     const readSvg = async visible => new DOMParser().parseFromString(
       await makeExportSvg('木木木', visible).text(), 'image/svg+xml');
@@ -429,7 +435,7 @@ try {
         || shown.getElementById('筆順の始点と終点').getAttribute('fill') !== '#256599') {
       throw new Error('run export, marker settings or selected stroke mismatch');
     }
-    document.querySelector('[name="paper"][value="transparent"]').click();
+    document.querySelector('[data-paper="transparent"]').click();
     if ((await readSvg(false)).getElementById('背景')) throw new Error('SVG background should be transparent');
     const letterToggle = document.getElementById('show-letter');
     if (!letterToggle.checked) throw new Error('letter should start visible');
@@ -451,14 +457,14 @@ try {
   })()`);
   await run(`(() => {
     chooseCharacter('𠮟鬱頰');
-    document.getElementById('white-paper').click();
+    document.querySelector('[data-paper="white"]').click();
     document.getElementById('export').click();
   })()`, true);
   const joyoSvg = (await readDownload('𠮟鬱頰', 'svg')).toString('utf8');
   if ((joyoSvg.match(/<circle /g) || []).length !== 100 || !joyoSvg.includes('id="背景"')) {
     throw new Error('Mixed supplementary SVG export failed');
   }
-  await run(`document.querySelector('[name="paper"][value="transparent"]').click(); document.getElementById('export-png').click();`, true);
+  await run(`document.querySelector('[data-paper="transparent"]').click(); document.getElementById('export-png').click();`, true);
   const joyoPng = await readDownload('𠮟鬱頰', 'png');
   if (joyoPng.readUInt32BE(16) !== 2860 || joyoPng.readUInt32BE(20) !== 1200) throw new Error('Supplementary PNG dimensions');
   await run(`(async () => {
@@ -471,7 +477,7 @@ try {
   })()`);
   const expectedPaths = await run(`(() => {
     chooseCharacter('剥剝攝きゃ');
-    document.getElementById('white-paper').click();
+    document.querySelector('[data-paper="white"]').click();
     document.getElementById('export').click();
     return Array.from('剥剝攝きゃ', c => DATA.glyphs[c].outline);
   })()`, true);
@@ -486,7 +492,7 @@ try {
   await delay(1500);
   await run(`(() => {
     chooseCharacter('鬱木');
-    document.querySelector('[name="paper"][value="transparent"]').click();
+    document.querySelector('[data-paper="transparent"]').click();
     tone.value = '62'; tone.dispatchEvent(new Event('input'));
     if (showLetter.checked) showLetter.click();
     document.querySelector('#rows button[value="20"]').click();
