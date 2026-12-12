@@ -116,6 +116,127 @@ def installed_test_fonts():
 
 
 class InstalledFontTests(unittest.TestCase):
+    def test_short_strokes_stay_between_their_own_supports(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '髟髭夏嗄齏', None)['glyphs']
+                for char in '髟髭':
+                    with self.subTest(char=char):
+                        bar, bent, slant = glyphs[char]['strokes'][4:7]
+                        self.assertAlmostEqual(bent[1], bar[1], delta=3)
+                        self.assertLess(slant[1], bent[3])
+                        self.assertLess(bent[3], slant[3])
+                        self.assertAlmostEqual(bent[2], np.interp(bent[3], slant[1::2], slant[::2]), delta=3)
+                for char, first in {'夏': 1, '嗄': 4}.items():
+                    with self.subTest(char=char):
+                        top, short, frame = glyphs[char]['strokes'][first-1:first+2]
+                        self.assertAlmostEqual(short[1], top[1], delta=3)
+                        self.assertAlmostEqual(short[3], frame[1], delta=3)
+                        self.assertGreater(short[2], frame[0] + 8)
+                rows = glyphs['齏']['strokes']
+                self.assertAlmostEqual(rows[3][3], rows[4][1], delta=3)
+                self.assertLess(rows[4][1] + 8, rows[4][3])
+                self.assertLess(rows[4][3], rows[11][1])
+
+    def test_fighting_gate_bars_span_both_sides_of_their_stems(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                rows = generate(font, '鬮', None)['glyphs']['鬮']['strokes']
+                for left, right in ((2, 6), (4, 8), (5, 9)):
+                    self.assertAlmostEqual(rows[left-1][1], rows[right-1][1], delta=3)
+                    for number, stem in ((left, 3), (right, 7)):
+                        x, y, end, bottom = rows[number-1]
+                        axis = rows[stem-1][0]
+                        self.assertLess(x, axis - 6)
+                        self.assertGreater(end, axis + 6)
+                        self.assertAlmostEqual(y, bottom, delta=2)
+
+    def test_clan_top_and_pure_fold_are_not_truncated_at_other_stems(self):
+        for path, name in installed_test_fonts():
+            with self.subTest(face=name), TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '氏祇浄', None)['glyphs']
+                for char, first in {'氏': 1, '祇': 6}.items():
+                    with self.subTest(char=char):
+                        top, side, middle, right = glyphs[char]['strokes'][first-1:first+3]
+                        self.assertGreater(top[0], right[0] + 12)
+                        self.assertAlmostEqual(side[1], top[3], delta=3)
+                        self.assertLess(side[1], middle[1] - 15)
+                fold, _, lower, stem = glyphs['浄']['strokes'][5:9]
+                self.assertLess(fold[0], stem[0] - 18)
+                self.assertAlmostEqual(fold[0], lower[0], delta=10)
+                self.assertEqual(len({r for pair in glyphs['浄']['radii'] for r in pair}), 1)
+
+    def test_noto_lower_stem_crosses_the_frame_and_reaches_the_rising_bar(self):
+        with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
+            generated = generate(font, '勵礪遇', 400)['glyphs']
+        published = load_catalog(HERE / 'combined.json')['glyphs']
+        for char, number in {'勵': 12, '礪': 17, '遇': 7}.items():
+            with self.subTest(char=char):
+                for glyph in (generated[char], published[char]):
+                    top, stem, bar = glyph['strokes'][number-2:number+1]
+                    self.assertGreater(stem[3], top[1] + 12)
+                    self.assertAlmostEqual(stem[3], np.interp(stem[2], bar[::2], bar[1::2]), delta=2)
+                self.assertEqual(generated[char]['strokes'], published[char]['strokes'])
+
+    def test_hole_and_sheep_starts_do_not_move_to_the_next_stroke(self):
+        for path, name in installed_test_fonts():
+            with TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '義蟻議竇', None)['glyphs']
+                for char, number in {'義': 4, '蟻': 10, '議': 11}.items():
+                    with self.subTest(face=name, char=char):
+                        top, stem, middle = glyphs[char]['strokes'][number-2:number+1]
+                        self.assertAlmostEqual(stem[1], top[1], delta=3)
+                        self.assertLess(stem[1], middle[1] - 7)
+                dot, _, roof, left, right = glyphs['竇']['strokes'][:5]
+                self.assertLess(left[0], dot[2] - 6)
+                self.assertGreater(right[0], dot[2] + 6)
+                self.assertLess(left[2], left[0] - 20)
+                self.assertGreater(right[2], right[0] + 20)
+                self.assertGreater(right[3], roof[1] + 4)
+
+    def test_frames_reach_their_own_corners(self):
+        for path, name in installed_test_fonts():
+            if name == 'YuGothic-Regular':
+                upper = {'嬪': 11, '擯': 11, '檳': 12, '濱': 11}
+                lower = {'嗄': 6, '廈': 6, '俔': 3}
+            else:
+                upper = {'賁': 6, '驀': 4, '遉': 3}
+                lower = {'厦': 5}
+            with TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, ''.join(upper) + ''.join(lower), None)['glyphs']
+                for char, first in upper.items():
+                    with self.subTest(face=name, char=char):
+                        left, top, inner = glyphs[char]['strokes'][first-1:first+2]
+                        for start in (left, top):
+                            self.assertAlmostEqual(start[0], inner[0], delta=3)
+                            self.assertLess(start[1], inner[1] - 6)
+                for char, first in lower.items():
+                    with self.subTest(face=name, char=char):
+                        left, _, _, inner, base = glyphs[char]['strokes'][first-1:first+4]
+                        for x, y in (left[2:], base[:2]):
+                            self.assertAlmostEqual(x, inner[0], delta=3)
+                            self.assertAlmostEqual(y, base[3], delta=3)
+                            self.assertGreater(y, inner[1] + 6)
+
+    def test_lower_sloping_bar_reaches_the_dot_in_yu_component(self):
+        for path, name in installed_test_fonts():
+            with TTCollection(path) as collection:
+                font = next(f for f in collection.fonts if f['name'].getDebugName(6) == name)
+                glyphs = generate(font, '齲嘱', None)['glyphs']
+                for char, glyph in glyphs.items():
+                    with self.subTest(face=name, char=char):
+                        stem, bar, dot = glyph['strokes'][-3:]
+                        self.assertAlmostEqual(stem[2], stem[0], delta=3)
+                        self.assertAlmostEqual(stem[3], np.interp(stem[2], bar[::2], bar[1::2]), delta=3)
+                        self.assertGreater(bar[2], stem[2] + 6)
+                        self.assertTrue(dot[1] <= bar[3] <= dot[3])
+                        self.assertAlmostEqual(bar[2], np.interp(bar[3], dot[1::2], dot[::2]), delta=3)
+
     def test_noto_insect_inner_fold_starts_at_the_left_tip(self):
         with TTFont(HERE.parent / 'assets/NotoSansJP-VF.ttf') as font:
             generated = generate(font, '蚋', 400)['glyphs']['蚋']
