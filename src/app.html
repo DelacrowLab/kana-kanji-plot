@@ -290,7 +290,7 @@
           <svg id="preview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img"></svg>
           <div id="blank" hidden></div>
         </div>
-        <figcaption>Noto Sans JP Regular</figcaption>
+        <figcaption hidden></figcaption>
       </figure>
       <div class="compact mobile-actions">
         <button data-open="library">文字一覧</button>
@@ -756,7 +756,9 @@
       const ready = valid && !missing.length;
       run = layoutRun(ready ? value : '');
       blank.textContent = missing.length ? '字形を読み込み中…' : '';
-      document.querySelector('figcaption').textContent = fontNames[plotFont];
+      const caption = document.querySelector('figcaption');
+      caption.hidden = !valid;
+      caption.textContent = valid ? fontNames[plotFont] : '';
       activeGroup = valid ? Object.keys(DATA.groups).find(group => DATA.groups[group].includes(chars[0])) : '';
       activeGroup = jisCollection[activeGroup] ?? activeGroup;
       exportButton.disabled = !ready;
