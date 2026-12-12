@@ -1,14 +1,20 @@
 """Exercise the custom-font path using redistributable variable-font instances."""
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import numpy as np
 from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont
 
+from PIL import Image
+
 from containment import InkBoundary
 from geometry import SamplingPen
-from plot_font import center_stem_entrance, fit_box_end, fit_ei_junctions, fit_junction_disk, font_weight, generate, normalize_kana_input, to_svg
+from plot_font import center_stem_entrance, fit_box_end, fit_ei_junctions, fit_junction_disk, font_weight, generate, main, normalize_kana_input, to_svg
 from winding_mask import winding_mask
 from precompute import HERE
 
@@ -161,3 +167,72 @@ class CustomFontTests(unittest.TestCase):
                 generate(font, '\U0010ffff', 400)
             with self.assertRaisesRegex(ValueError, '範囲'):
                 font_weight(font, -1)
+
+
+class ImageOutputTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.directory = Path(tmp.name)
+        # Known opposite-winding hole and unequal radii, independent of fitting.
+        self.glyph = {'outline': 'M20 20H220V220H20Z M80 80V160H160V80Z',
+                      'strokes': [[40, 40, 200, 40]], 'radii': [[2, 4]]}
+
+    def export(self, suffix, *options):
+        output = self.directory / ('sample.' + suffix)
+        argv = ['plot_font.py', '--font', str(HERE.parent / 'assets/NotoSansJP-VF.ttf'),
+                '--text', '口口', '--output', str(output), *options]
+        data = {'text': '口口', 'glyphs': {'口': self.glyph}, 'source': {'name': 'KanjiVG'}}
+        with patch('sys.argv', argv), patch('plot_font.generate', return_value=data):
+            main()
+        return output
+
+    def test_png_defaults_repetition_and_hole(self):
+        with Image.open(self.export('png')) as image:
+            self.assertEqual(image.format, 'PNG')
+            self.assertEqual(image.size, (2400, 1200))
+            rgba = image.convert('RGBA')
+            for dx in (0, 1200):
+                self.assertEqual(rgba.getpixel((dx + 600, 600)), (255, 255, 255, 255))
+                self.assertEqual(rgba.getpixel((dx + 200, 200)), (224, 24, 35, 255))
+                self.assertEqual(rgba.getpixel((dx + 1000, 200)), (224, 24, 35, 255))
+                self.assertEqual(rgba.getpixel((dx + 600, 200)), (197, 197, 198, 255))
+
+    def test_png_transparent_start_only_at_double_radius(self):
+        with Image.open(self.export('png', '--background', 'transparent', '--dots', 'start',
+                                    '--dot-color', '#0066cc', '--dot-size', '200',
+                                    '--glyph-opacity', '0')) as image:
+            self.assertEqual(image.getpixel((217, 200)), (0, 102, 204, 255))
+            for x in (225, 600, 1000):
+                self.assertEqual(image.getpixel((x, 200))[3], 0)
+
+    def test_png_translucent_ink_without_dots(self):
+        with Image.open(self.export('png', '--background', 'transparent', '--dots', 'none')) as image:
+            self.assertEqual(image.getpixel((200, 200)), (23, 25, 27, 64))
+            self.assertEqual(image.getpixel((600, 600))[3], 0)
+
+    def test_svg_defaults_and_end_only(self):
+        old = ET.parse(self.export('svg'))
+        self.assertIsNone(old.find('{*}rect'))
+        self.assertEqual(old.find('.//{*}path').get('fill'), '#c4c4c4')
+        self.assertEqual(old.find('.//{*}circle').get('fill'), '#df1422')
+        tree = ET.parse(self.export('svg', '--dots', 'end', '--dot-size', '50',
+                                   '--dot-color', '0123ab', '--background', 'white',
+                                   '--glyph-opacity', '40'))
+        self.assertIsNotNone(tree.find('{*}rect'))
+        self.assertEqual(float(tree.find('.//{*}path').get('fill-opacity')), .4)
+        circles = tree.findall('.//{*}circle')
+        self.assertEqual(len(circles), 2)
+        for circle in circles:
+            self.assertEqual(circle.get('cx'), '200')
+            self.assertEqual(float(circle.get('r')), 2)
+            self.assertEqual(circle.get('fill'), '#0123ab')
+
+    def test_reject_invalid_settings_before_writing(self):
+        for suffix, flag, value in [('png', '--dot-color', 'blue'), ('png', '--dot-size', '0'),
+                                    ('png', '--glyph-opacity', '101'), ('json', '--dots', 'end')]:
+            with self.subTest(flag=flag), patch('sys.stderr', io.StringIO()):
+                with self.assertRaises(SystemExit) as exc:
+                    self.export(suffix, flag, value)
+                self.assertEqual(exc.exception.code, 2)
+                self.assertFalse((self.directory / ('sample.' + suffix)).exists())

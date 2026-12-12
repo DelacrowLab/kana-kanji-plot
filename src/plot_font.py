@@ -11,11 +11,14 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 import numpy as np
+from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont, TTLibError
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 from alignment import crossing, disk_fits
 from containment import InkBoundary, RADIUS
-from geometry import FRAME, SkeletonGraph, fit_reference, polygon_area, thin, traced_route
+from geometry import FRAME, SamplingPen, SkeletonGraph, fit_reference, polygon_area, thin, traced_route
 from joyo import COMPONENTS, SOURCES, reviewed_strokes
 from kanjivg_source import read_stroke_record
 from jis import apply_reviewed_centers
@@ -459,24 +462,90 @@ def generate(font, text, weight):
                        'license': 'CC BY-SA 3.0', 'url': 'https://kanjivg.tagaini.net/'}}
 
 
-def to_svg(data):
+def image_metadata(data):
+    return json.dumps({k: data[k] for k in ('font', 'source')}, ensure_ascii=False)
+
+
+def markers(glyph, dots, dot_size):
+    """Keep fitted radii and stroke numbering independent of export settings."""
+    for i, row in enumerate(glyph['strokes']):
+        radii = glyph['radii'][i] if 'radii' in glyph else (RADIUS, RADIUS)
+        for side, name in enumerate(('start', 'end')):
+            if dots in ('both', name):
+                x, y = row[2*side:2*side+2]
+                radius = radii[side]
+                yield i, x, y, radius if dot_size == 100 else radius * dot_size / 100
+
+
+def to_svg(data, *, dots='both', dot_size=100, dot_color='#df1422',
+           background='transparent', glyph_opacity=None):
     canvas = ET.Element('svg', xmlns='http://www.w3.org/2000/svg',
                         viewBox=f'0 0 {FRAME * len(data["text"])} {FRAME}')
-    ET.SubElement(canvas, 'metadata').text = json.dumps(
-        {k: data[k] for k in ('font', 'source')}, ensure_ascii=False)
+    ET.SubElement(canvas, 'metadata').text = image_metadata(data)
+    if background == 'white':
+        ET.SubElement(canvas, 'rect', width='100%', height='100%', fill='#fff')
+    ink = {'fill': '#c4c4c4'} if glyph_opacity is None else {
+        'fill': '#17191b', 'fill-opacity': str(glyph_opacity / 100)}
     for idx, c in enumerate(data['text']):
         glyph = data['glyphs'][c]
         group = ET.SubElement(canvas, 'g', transform=f'translate({FRAME * idx} 0)')
         ET.SubElement(group, 'title').text = c
-        ET.SubElement(group, 'path', d=glyph['outline'], fill='#c4c4c4')
-        for i, row in enumerate(glyph['strokes']):
-            radii = glyph['radii'][i] if 'radii' in glyph else (RADIUS, RADIUS)
-            stroke = ET.SubElement(group, 'g')
-            ET.SubElement(stroke, 'title').text = f'第{i+1}画'
-            for side, r in enumerate(radii):
-                x, y = row[2*side:2*side+2]
-                ET.SubElement(stroke, 'circle', cx=str(x), cy=str(y), r=str(r), fill='#df1422')
+        ET.SubElement(group, 'path', d=glyph['outline'], **ink)
+        previous = None
+        for i, x, y, r in markers(glyph, dots, dot_size):
+            if previous != i:
+                stroke = ET.SubElement(group, 'g')
+                ET.SubElement(stroke, 'title').text = f'第{i+1}画'
+                previous = i
+            ET.SubElement(stroke, 'circle', cx=str(x), cy=str(y), r=str(r), fill=dot_color)
     return ET.tostring(canvas, encoding='unicode')
+
+
+def save_png(data, output, *, dots='both', dot_size=100, dot_color='#e01823',
+             background='white', glyph_opacity=25):
+    # Match the HTML export scale. Supersample only one character at a time.
+    scale = 5
+    size = FRAME * scale
+    samples = size * 2
+    canvas = Image.new('RGBA', (size * len(data['text']), size),
+                       'white' if background == 'white' else (0, 0, 0, 0))
+
+    def paint(mask, color, offset):
+        layer = Image.new('RGBA', mask.size, color)
+        layer.putalpha(mask)
+        canvas.alpha_composite(layer, dest=(offset, 0))
+
+    for idx, c in enumerate(data['text']):
+        glyph = data['glyphs'][c]
+        if glyph_opacity:
+            pen = SamplingPen()
+            parse_path(glyph['outline'], pen)
+            inside = winding_mask(pen.paths, samples, scale * 2)
+            mask = Image.fromarray(inside.astype(np.uint8) * 255)
+            mask = mask.resize((size, size), Image.Resampling.LANCZOS)
+            paint(mask.point(lambda a: a * glyph_opacity / 100), '#17191b', idx * size)
+        if dots != 'none':
+            mask = np.zeros((size, size), dtype=np.uint8)
+            for _, x, y, r in markers(glyph, dots, dot_size):
+                # Only the outermost pixel blends. Use a union for overlapping dots.
+                cx, cy, radius = x * scale, y * scale, r * scale
+                x0, x1 = max(0, int(cx-radius)), min(size, int(cx+radius)+1)
+                y0, y1 = max(0, int(cy-radius)), min(size, int(cy+radius)+1)
+                yy, xx = np.ogrid[y0:y1, x0:x1]
+                distance = np.hypot(xx + .5 - cx, yy + .5 - cy)
+                coverage = np.clip(radius + .5 - distance, 0, 1)
+                patch = mask[y0:y1, x0:x1]
+                np.maximum(patch, np.rint(255 * coverage).astype(np.uint8), out=patch)
+            paint(Image.fromarray(mask), dot_color, idx * size)
+    info = PngInfo()
+    info.add_itxt('Description', image_metadata(data))
+    canvas.save(output, format='PNG', pnginfo=info)
+
+
+def parse_color(value):
+    if not re.fullmatch(r'#?[0-9a-fA-F]{6}', value):
+        raise argparse.ArgumentTypeError('色は #RRGGBB 形式で指定してください')
+    return '#' + value.lstrip('#')
 
 
 def main():
@@ -485,10 +554,29 @@ def main():
     parser.add_argument('--face', type=int, default=0, help='TTC/OTC 内の書体番号（0から）')
     parser.add_argument('--weight', type=float, help='可変フォントの wght 軸')
     parser.add_argument('--text', default='人心永口が', help='出力文字列（既定は書体確認用の「人心永口が」）')
-    parser.add_argument('--output', type=Path, required=True, help='出力先の .json または .svg')
+    parser.add_argument('--output', type=Path, required=True, help='出力先の .png、.svg または .json')
+    image = parser.add_argument_group('PNG・SVGの表示設定')
+    image.add_argument('--dots', choices=('both', 'start', 'end', 'none'),
+                       help='始点と終点、始点のみ、終点のみ、点なし（既定は両方）')
+    image.add_argument('--dot-size', type=int, metavar='PERCENT', help='点の大きさ（25〜200、既定100）')
+    image.add_argument('--dot-color', type=parse_color, metavar='RRGGBB',
+                       help='点の色（PNGの既定は #e01823、SVGは #df1422）')
+    image.add_argument('--background', choices=('white', 'transparent'),
+                       help='白または透明（PNGの既定は白、SVGは透明）')
+    image.add_argument('--glyph-opacity', type=int, metavar='PERCENT',
+                       help='文字の濃さ（0〜100、0で文字なし、PNGの既定は25）')
     args = parser.parse_args()
-    if not args.text or args.face < 0 or args.output.suffix.lower() not in ('.json', '.svg'):
-        parser.error('文字列、0以上の書体番号、出力拡張子（.json または .svg）を確認してください')
+    suffix = args.output.suffix.lower()
+    if not args.text or args.face < 0 or suffix not in ('.json', '.svg', '.png'):
+        parser.error('文字列、0以上の書体番号、出力拡張子（.json、.svg、.png）を確認してください')
+    settings = {k: v for k, v in vars(args).items() if v is not None and
+                k in ('dots', 'dot_size', 'dot_color', 'background', 'glyph_opacity')}
+    if suffix == '.json' and settings:
+        parser.error('表示設定はPNG・SVG出力時のみ指定できます')
+    if args.dot_size is not None and not 25 <= args.dot_size <= 200:
+        parser.error('--dot-size は25〜200の整数で指定してください')
+    if args.glyph_opacity is not None and not 0 <= args.glyph_opacity <= 100:
+        parser.error('--glyph-opacity は0〜100の整数で指定してください')
     if args.font.resolve() == args.output.resolve():
         parser.error('フォントと出力先は別々に指定してください')
     try:
@@ -502,8 +590,12 @@ def main():
             result['font'] = {'name': font['name'].getBestFullName(), 'face': args.face,
                               'weight': weight if weight is not None else recorded_weight,
                               'sha256': hashlib.sha256(args.font.read_bytes()).hexdigest()}
-        output = to_svg(result) if args.output.suffix.lower() == '.svg' else json.dumps(result, ensure_ascii=False)
-        args.output.write_text(output, encoding='utf8')
+        if suffix == '.png':
+            save_png(result, args.output, **settings)
+        elif suffix == '.svg':
+            args.output.write_text(to_svg(result, **settings), encoding='utf8')
+        else:
+            args.output.write_text(json.dumps(result, ensure_ascii=False), encoding='utf8')
         for character, glyph in result['glyphs'].items():
             for issue in glyph.get('reviewWarnings', []):
                 numbers = '・'.join(str(n) for n in issue['strokes'])
