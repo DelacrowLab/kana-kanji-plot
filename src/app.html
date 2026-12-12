@@ -280,7 +280,7 @@
     <section class="detail" aria-labelledby="metadata">
       <div class="heading">
         <div><p id="classification"></p><h2 id="metadata"></h2></div>
-        <nav aria-label="同じ分類の文字">
+        <nav aria-label="同じ分類の文字" hidden>
           <button id="prev" aria-label="前の字">‹</button>
           <button id="next" aria-label="次の字">›</button>
         </nav>
@@ -288,7 +288,7 @@
       <figure>
         <div class="sheet">
           <svg id="preview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img"></svg>
-          <div id="blank" hidden>文字を1字選んでください</div>
+          <div id="blank" hidden></div>
         </div>
         <figcaption>Noto Sans JP Regular</figcaption>
       </figure>
@@ -428,6 +428,7 @@
     let scrollFrame = 0;
     const choices = new Map();
     let lastAppended = '';
+    let arrowCandidate = '';
     let activeCharacter = '';
     let activeLetters = [];
     let composing = false;
@@ -574,9 +575,12 @@
       preview.parentElement.style.aspectRatio = run.width + ' / ' + run.height;
       preview.setAttribute('viewBox', `0 0 ${run.width} ${run.height}`);
       preview.replaceChildren();
-      blank.hidden = Boolean(run.items.length);
+      blank.hidden = !activeCharacter || Boolean(run.items.length);
       preview.setAttribute('aria-hidden', String(!run.items.length));
-      if (!run.items.length) return;
+      if (!run.items.length) {
+        preview.removeAttribute('aria-label');
+        return;
+      }
 
       const { letter, dots, startsLayer, endsLayer } = createLayers(run, selectedStroke);
       if (!starts.checked) startsLayer.setAttribute('display', 'none');
@@ -604,8 +608,19 @@
       if (target === undefined) return;
       event.preventDefault();
       const button = grid.children[Math.max(0, Math.min(last, target))];
+      if (button === event.target) return;
       setCatalogTabStop(button);
       button.focus();
+      const character = button.textContent;
+      if (!appendMode.checked) {
+        chooseCharacter(character);
+        return;
+      }
+      // Browse in one trailing slot instead of appending every letter passed.
+      const prefix = arrowCandidate ? input.value.slice(0, -arrowCandidate.length) : input.value;
+      if (lettersOnly(normalizeInput(prefix)).length >= MAX_CHARACTERS) return;
+      chooseCharacter(prefix + character);
+      arrowCandidate = character;
     }
 
     function readingKey(text) {
@@ -708,7 +723,7 @@
     function updateNavigation() {
       const letters = navigationLetters();
       const index = letters.indexOf(activeLetters[0]);
-      prev.parentElement.hidden = activeLetters.length > 1;
+      prev.parentElement.hidden = activeLetters.length !== 1;
       prev.disabled = index <= 0;
       next.disabled = index < 0 || index >= letters.length - 1;
     }
@@ -721,6 +736,7 @@
     }
 
     function updateCharacter() {
+      arrowCandidate = '';
       lastAppended = '';
       if (composing) return;
       const value = normalizeInput(input.value);
@@ -739,7 +755,7 @@
         ? [...new Set(chars)].filter(ch => !plots[plotFont].has(ch)) : [];
       const ready = valid && !missing.length;
       run = layoutRun(ready ? value : '');
-      blank.textContent = missing.length ? '字形を読み込み中…' : '文字を1字選んでください';
+      blank.textContent = missing.length ? '字形を読み込み中…' : '';
       document.querySelector('figcaption').textContent = fontNames[plotFont];
       activeGroup = valid ? Object.keys(DATA.groups).find(group => DATA.groups[group].includes(chars[0])) : '';
       activeGroup = jisCollection[activeGroup] ?? activeGroup;
@@ -950,6 +966,9 @@
     grid.setAttribute('role', 'group');
     grid.addEventListener('focusin', event => setCatalogTabStop(event.target));
     grid.addEventListener('keydown', moveCatalogFocus);
+    grid.addEventListener('focusout', event => {
+      if (!grid.contains(event.relatedTarget)) arrowCandidate = '';
+    });
     catalog.append(grid);
     for (const character of catalogGroups.every) {
       const button = document.createElement('button');
@@ -959,6 +978,11 @@
       button.tabIndex = -1;
       button.setAttribute('aria-pressed', 'false');
       button.addEventListener('click', () => {
+        if (arrowCandidate === character) {
+          arrowCandidate = '';
+          lastAppended = character;
+          return;
+        }
         const prefix = appendMode.checked ? normalizeInput(input.value) : '';
         const letters = lettersOnly(prefix);
         if (appendMode.checked && lastAppended === character && prefix.endsWith(character)) {
@@ -985,6 +1009,7 @@
       catalog.scrollTop = 0;
     });
     appendMode.addEventListener('change', () => {
+      arrowCandidate = '';
       lastAppended = '';
       if (!appendMode.checked && activeCharacter && status.classList.contains('is-error')) {
         status.classList.remove('is-error');
