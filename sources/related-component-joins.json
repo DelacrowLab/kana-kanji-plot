@@ -665,5 +665,10 @@
   "魏": {"outline":"bc4a994b2b800df977895f08e3ea27170dd6e1ced9391556d1aa5dd611aea0ef","expectedRadius":3.6,"points":[[7,0,[101.1,134.55],[101.32,135.43]]]},
   "鮟": {"outline":"b97c81ce2763c576cf29cd582149ac9118cbbb853fadcdaf5f9c1760ec16db7d","expectedRadius":4.0,"points":[[16,0,[176.47,114.21],[176.62,114.75]]]},
   "鸚": {"outline":"1c78af110a97f727122dbef1b1d728faaef76152193def1b224f3afaa5dd15b8","expectedRadius":3.12,"points":[[16,0,[106.73,144.94],[107.38,144.11]],[13,1,[93.05,122.05],[90.17,127.34]]]},
-  "邃": {"outline":"71e653b309569ff8f98b8b12333a099cb838d113209bf9a5aeaf932fc2f84a7f","expectedRadius":4.0,"points":[[3,0,[93.58,72.45],[93.0,61.0]],[2,0,[93.0,64.0],[93.0,61.0]]]}
+  "邃": {"outline":"71e653b309569ff8f98b8b12333a099cb838d113209bf9a5aeaf932fc2f84a7f","expectedRadius":4.0,"points":[[3,0,[93.58,72.45],[93.0,61.0]],[2,0,[93.0,64.0],[93.0,61.0]]]},
+  "鬪": {"outline":"ac0c10f68a7851a6d0365190bee10646ef0facc230c3d376468763b962436909","expectedRadius":3.93,"points":[[16,1,[107.88,164.88],[107.15,166.86]]]},
+  "鑾": {"outline":"40f44444c1e1ca99dfde3e970f54d6ae1876241fd8eb7f722d81c440e05b0271","expectedRadius":3.47,"points":[[20,0,[103.25,123.0],[120,127]],[21,0,[103.25,123.0],[120,127]]]},
+  "鏖": {"outline":"1f986fa11a40f70e3c2ca8f89057e38c31a001ffd1a5c4ceba44ac3172b0decd","expectedRadius":3.78,"points":[[14,1,[152.49,146.12],[150.47,150.55]],[16,0,[127.69,151.06],[127.69,150.55]]]},
+  "錠": {"outline":"de10a0985fcd2049db94802ef8a6af7c9e3851e928a9568156d003cf074b3c9c","expectedRadius":4.0,"points":[[16,0,[127.8,156.88],[127.82,156.94]]]},
+  "圖": {"outline":"faf5ac5a5e53dd4bd4e9f7c4115c026edfbf586847eabd8fdf2ccacf19765631","expectedRadius":3.83,"points":[[14,0,[57.77,181.05],[56.33,181.05]],[14,1,[183.71,181.05],[183.44,181.05]]]}
 }
