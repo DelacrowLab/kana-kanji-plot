@@ -716,5 +716,8 @@
   "簷": {"outline":"a50dbb1f9738ccf4864bc4856f1140fd3223a15f7bbe6743969abe6d26fc6872","expectedRadius":3.21,"points":[[8,1,[146.9,107.52],[132,98]]]},
   "荻": {"outline":"60cb5faaef6e1243e7f38c4c9171c59674aea08fbe174c063d9b1f4a1565e386","expectedRadius":4.0,"points":[[10,0,[148.22,139.9],[148.2,139.85]]]},
   "蕨": {"outline":"9f04fbf2afcc1bf68aa3bed2238ee310ff70c0966debfa45d2f7152a22c97c73","expectedRadius":4.0,"points":[[15,0,[164.2,152.37],[164.18,152.33]]]},
-  "探": {"outline":"8cb8765f79d4f122d77a9ba473bbca58c50b574b3db8e5a5ce9ff0e09d63156a","expectedRadius":4.0,"points":[[5,1,[187.2,77.77],[187.2,77.78]]]}
+  "探": {"outline":"8cb8765f79d4f122d77a9ba473bbca58c50b574b3db8e5a5ce9ff0e09d63156a","expectedRadius":4.0,"points":[[5,1,[187.2,77.77],[187.2,77.78]]]},
+  "歇": {"outline":"fbccfd15f4a7a6fa8b4a73887229fd041b846dad35613337d54e79f7b22f1f0d","expectedRadius":4.0,"points":[[5,1,[56.34,137.28],[48.75,140.25]]]},
+  "碣": {"outline":"2376fba8ea35c3345aab2edd0e2b25f7bac4d7069294346a3ad3cbdd5e664f27","expectedRadius":4.0,"points":[[10,1,[117.62,128.13],[106.5,143.25]]]},
+  "臀": {"outline":"dccf913cb1d14d318503fdaff8e99c0fc2389f8269fd9bedcc478ee321d124c7","expectedRadius":3.8,"points":[[16,0,[76.5,132.75],[76.5,149.86]],[16,1,[164.12,132.56],[165.0,149.86]],[17,0,[77.42,149.86],[76.5,167.5]],[17,1,[164.42,149.86],[165.0,167.5]]]}
 }
