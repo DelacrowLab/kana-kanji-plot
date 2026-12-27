@@ -29,8 +29,8 @@
       border-radius: 2px; background: var(--paper);
     }
     button { cursor: pointer; }
-    button:hover:not(:disabled) { background: var(--selected); }
-    button:disabled { color: var(--muted); opacity: .55; cursor: default; }
+/*local*/    button:hover:not(:disabled) { background: var(--selected); }
+/*/local*/    button:disabled { color: var(--muted); opacity: .55; cursor: default; }
     button[aria-pressed="true"] { background: var(--accent); color: white; }
     :focus-visible { outline: 2px solid #3a5766; outline-offset: 2px; }
     .heading, nav, .search, .marks, .marks label {
@@ -54,10 +54,10 @@
     @media (min-width: 821px)/*web*/ and (min-height: 541px), (min-width: 961px)/*/web*/ {
       .search input { font-size: clamp(13px, calc((100cqi - 53px) / var(--columns, 1)), 19px); }
     }
-    #clear-character { display: grid; place-items: center; flex: none; width: 36px; min-height: 40px;
+    #clear-character/*web*/, .search-copy button/*/web*/ { display: grid; place-items: center; flex: none; width: 36px; min-height: 40px;
       margin: -6px -9px -6px -10px; padding: 0; border: 0; background: transparent; color: var(--muted); }
-    #clear-character:hover { color: var(--ink); }
-    #clear-character svg { stroke-linecap: round; stroke-width: 2; }
+/*local*/    #clear-character:hover { color: var(--ink); }
+/*/local*/    #clear-character svg/*web*/, .search-copy button svg/*/web*/ { stroke-linecap: round; stroke-width: 2; }
     .search:focus-within { outline: 2px solid #3a5766; outline-offset: 2px; }
     .search input:focus { outline: none; }
     .search:has([aria-invalid="true"]) { border-color: #aa1e26; }
@@ -129,7 +129,7 @@
     #catalog { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
       scrollbar-width: thin; scrollbar-color: transparent transparent; }
     #categories { scrollbar-width: thin; scrollbar-color: #b2b6b5 transparent; }
-    #catalog:is(:hover,:focus-within,.scrolling) { scrollbar-color: #b2b6b5 transparent; }
+    #catalog:is(/*local*/:hover,/*/local*/:focus-within,.scrolling) { scrollbar-color: #b2b6b5 transparent; }
     @media (forced-colors: active) { #catalog, #categories { scrollbar-color: auto !important; } }
     .glyph-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(44px,1fr)); gap: 3px; padding: 3px; }
     .glyph-list button { padding: 0; border-color: transparent; font-size: 20px; }
@@ -167,16 +167,16 @@
     td:not(:first-child) { font: 12px "SFMono-Regular", Menlo, monospace; white-space: nowrap; }
     tbody tr:has(td) { cursor: pointer; }
     #rows td { transition: background-color 120ms ease-out; }
-    @media (hover: hover) {
+/*local*/    @media (hover: hover) {
       #rows tr:has(td):hover td { background-color: #f2f3f2; }
     }
-    #rows td button, #rows td button[aria-pressed] { display: block; border-radius: 0; padding-left: 8px; text-align: left;
+/*/local*/    #rows td button, #rows td button[aria-pressed] { display: block; border-radius: 0; padding-left: 8px; text-align: left;
       color: var(--ink); background: transparent; font-variant-numeric: tabular-nums; }
     #rows tr:has([aria-pressed="true"]) td { background-color: var(--selected); }
     #rows tr:has([aria-pressed="true"]) td:first-child { box-shadow: inset 2px 0 var(--accent); }
     #rows button[aria-pressed="true"] { font-weight: 700; }
-    #rows tr:has(td):active td { background-color: #d9dedd; }
-    #save-result { min-height: 1.5em; margin: 4px 0; font-size: 12px; }
+/*local*/    #rows tr:has(td):active td { background-color: #d9dedd; }
+/*/local*/    #save-result { min-height: 1.5em; margin: 4px 0; font-size: 12px; }
     @media (prefers-reduced-motion: reduce) {
       #rows td { transition: none; }
     }
@@ -191,7 +191,15 @@
       gap: 8px; min-height: 44px; }
     .slider-setting output { text-align: right; font-size: 13px; }
     @media (min-width: 821px)/*web*/ and (min-height: 541px), (min-width: 961px)/*/web*/ {
-      main { height: max(490px,100svh); grid-template-rows: minmax(0,1fr) auto; }
+/*web*/      @media (hover: hover) and (pointer: fine) {
+        button:hover:not(:disabled) { background: var(--selected); }
+        #clear-character:hover { color: var(--ink); }
+        #credits-open:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+        #rows tr:has(td):hover:where(:not(:has([aria-pressed="true"]))) td { background-color: #f2f3f2; }
+        #rows tr:has(td):active td { background-color: #d9dedd; }
+        #catalog:hover { scrollbar-color: #b2b6b5 transparent; }
+      }
+/*/web*/      main { height: max(490px,100svh); grid-template-rows: minmax(0,1fr) auto; }
       #library-slot { grid-area: 1 / 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 0; }
       #library { display: flex; flex-direction: column; min-height: 0; }
       #library > :not(#catalog) { flex-shrink: 0; }
@@ -218,8 +226,8 @@
     #credits-open { display: flex; width: 100%; align-items: center; gap: 5px; text-align: left; white-space: nowrap;
       border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 8px 0;
       font-size: 13px; color: var(--muted); background: transparent; }
-    #credits-open:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-    #credits-open svg { width: 16px; height: 16px; }
+/*local*/    #credits-open:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/*/local*/    #credits-open svg { width: 16px; height: 16px; }
     #credits-open span { margin-left: auto; font: 500 11px/1.4 system-ui, sans-serif; }
     #credits { margin: auto; padding: 22px 24px 24px; width: min(480px,calc(100% - 36px));
       border-radius: 3px; line-height: 1.75; opacity: 0; transform: translateY(5px);
@@ -258,6 +266,8 @@
       #save .ruled { margin-top: 0; border: 0; padding: 0; }
     }
 /*web*/    @media (max-width: 820px), (max-width: 960px) and (max-height: 540px) {
+      :root { -webkit-tap-highlight-color: transparent; }
+      :root.touch-input button:focus-visible { outline: none; }
       main { display: flex; flex-direction: column; min-height: 100svh; min-height: 100dvh; }
       .detail {
         flex: 1 0 auto; gap: 10px;
@@ -268,7 +278,7 @@
         width: min(100%, 560px); margin: 0 auto;
       }
       .search input { font-size: clamp(16px, calc((100cqi - 58px) / var(--columns, 1)), 19px); }
-      #clear-character { width: 44px; min-height: 44px; }
+      #clear-character, .search-copy button { width: 44px; min-height: 44px; }
       .detail > .heading:has(#metadata:empty):has(nav[hidden]) { display: none; }
       #classification { line-height: 1.35; overflow-wrap: anywhere; font-size: 13px; }
       #metadata { font-size: clamp(18px, calc(98cqi / var(--columns, 1)), 32px); line-height: 1.25; }
@@ -874,7 +884,8 @@
       const columns = valid ? Array.from(value).length : 2;
       metadata.style.setProperty('--columns', columns);
       input.style.setProperty('--columns', columns);
-      if (valid) {
+/*web*/      syncSearchCopy();
+/*/web*/      if (valid) {
         if (chars.length === 1 && !catalogGroups[catalogGroup].includes(chars[0])) setCatalog(activeGroup);
         if (chars.length === 1 && reading.value && !visibleLetters.includes(chars[0])) {
           reading.value = '';
@@ -1190,7 +1201,12 @@
       document.addEventListener('pointerdown', event => {
         if (!picker.contains(event.target)) close();
       });
-      picker.addEventListener('focusout', event => {
+/*web*/      // WebKit can move focus to the dialog before click, closing the menu
+      // on focusout and immediately reopening it on the very same tap.
+      picker.addEventListener('mousedown', event => {
+        if (compact.matches && expanded() && event.target.closest('button')) event.preventDefault();
+      });
+/*/web*/      picker.addEventListener('focusout', event => {
         if (!picker.contains(event.relatedTarget)) close();
       });
       return close;
@@ -1265,15 +1281,43 @@
     }
     panel.addEventListener('close', () => { if (!panel.open) restorePanels(); });
     compact.addEventListener('change', () => { if (panel.open) panel.close(); });
-/*web*/    // Keep a single input (including the clear button, IME state and status) in both views.
+/*web*/    // WebKit may show a keyboard focus ring when a tap opens a modal.
+    document.addEventListener('pointerdown', event => {
+      document.documentElement.classList.toggle('touch-input', event.pointerType === 'touch');
+    }, true);
+    document.addEventListener('keydown', () => document.documentElement.classList.remove('touch-input'), true);
+
+    // Keep one editable input and its IME state. The inert copy fills its place behind the dialog.
     const detail = document.querySelector('.detail');
     const search = input.closest('.search');
     const searchDock = document.createComment('search');
     search.before(searchDock);
+    const copy = search.cloneNode(true);
+    copy.classList.add('search-copy');
+    copy.inert = true;
+    copy.setAttribute('aria-hidden', 'true');
+    for (const node of copy.querySelectorAll('[id]')) node.removeAttribute('id');
+    const copyInput = copy.querySelector('input');
+    copyInput.removeAttribute('aria-describedby');
+    const copyClear = copy.querySelector('button');
+    function syncSearchCopy() {
+      if (!copy.isConnected) return;
+      copyInput.value = input.value;
+      copyInput.style.setProperty('--columns', input.style.getPropertyValue('--columns'));
+      copyInput.setAttribute('aria-invalid', input.getAttribute('aria-invalid'));
+      copyClear.hidden = !input.value;
+    }
+    input.addEventListener('input', syncSearchCopy);
     function placeSearch(inLibrary = panel.open && panelBody.contains(searchDock)) {
       if (composing) return;
       const onPage = compact.matches && !inLibrary;
       const parent = onPage ? detail : searchDock.parentNode;
+      if (compact.matches && inLibrary) {
+        if (!copy.isConnected) detail.prepend(copy);
+        syncSearchCopy();
+      } else {
+        copy.remove();
+      }
       if (search.parentNode === parent) return;
       const focused = document.activeElement === input;
       const start = input.selectionStart, end = input.selectionEnd;

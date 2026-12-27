@@ -25,6 +25,26 @@ async function test() {
     const el = selector => page.locator(selector);
     const input = el('#character');
     const dots = el('#preview circle');
+    const checkPicker = async selector => {
+      const trigger = el(selector);
+      const color = () => trigger.evaluate(button => getComputedStyle(button).backgroundColor);
+      const base = await color();
+      const rect = await trigger.boundingBox();
+      for (const x of [rect.x + 28, rect.x + rect.width - 16]) {
+        for (const expanded of [true, false]) {
+          await page.touchscreen.tap(x, rect.y + rect.height / 2);
+          await trigger.evaluate(async button => {
+            const menu = document.getElementById(button.getAttribute('aria-controls'));
+            await Promise.allSettled(menu.getAnimations().map(a => a.finished));
+          });
+          assert.equal(await trigger.getAttribute('aria-expanded'), String(expanded), selector + ' toggle');
+          assert.equal(await el('#' + await trigger.getAttribute('aria-controls')).isVisible(), expanded);
+        }
+      }
+      assert.equal(await color(), base, selector + ' still hovered');
+      assert.equal(await trigger.evaluate(b => getComputedStyle(b).webkitTapHighlightColor),
+                   'rgba(0, 0, 0, 0)');
+    };
     const panelGeometry = () => page.evaluate(() =>
       ['#panel', '.sheet-bar', '.sheet-bar [data-close]'].map(selector => {
         const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
@@ -47,6 +67,37 @@ async function test() {
     assert(await input.isVisible(), 'Input should be directly accessible on mobile');
     assert(!await el('figcaption').isVisible());
     await input.fill('筆順');
+    await page.setViewportSize({width: 390, height: 844});
+    const background = el('.detail > .search');
+    const original = await background.boundingBox();
+    await page.keyboard.press('Enter');
+    await el('[data-open=library]').tap();
+    const libraryTab = el('[data-sheet=library]');
+    assert.equal(await libraryTab.evaluate(t => getComputedStyle(t).outlineStyle), 'none',
+                 'Touch must not leave a keyboard outline');
+    await page.keyboard.press('Tab');
+    assert(await page.evaluate(() => {
+      // WebKit may skip buttons and focus the text field, whose wrapper draws the ring.
+      const active = document.activeElement;
+      return active.matches(':focus-visible') &&
+        getComputedStyle(active.closest('.search') || active).outlineStyle !== 'none';
+    }), 'Keyboard focus should remain visible');
+    await close();
+    await el('[data-open=inspector]').tap();
+    await checkPicker('#plot-font');
+    await el('[data-sheet=library]').tap();
+    assert.deepEqual(await background.boundingBox(), original);
+    assert.equal(await background.locator('input').inputValue(), '筆順');
+    await checkPicker('#catalog-group');
+    await input.fill('木');
+    assert.equal(await background.locator('input').inputValue(), '木');
+    await el('#clear-character').tap();
+    assert.equal(await background.locator('input').inputValue(), '');
+    await input.fill('筆順');
+    await el('[data-sheet=save]').tap();
+    assert.deepEqual(await background.boundingBox(), original);
+    await close();
+    assert.equal(await el('#character').count(), 1);
     assert.equal(await dots.count(), 48);
     for (const [width, height] of [[320, 568], [390, 844], [568, 320], [812, 375], [932, 430]]) {
       await page.setViewportSize({width, height});
