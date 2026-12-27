@@ -1,4 +1,4 @@
-"""Check the public bundle separately from the offline font picker."""
+"""Public and offline builds must never exchange font resources."""
 import json
 from pathlib import Path
 import subprocess
@@ -22,13 +22,37 @@ class PagesBuildTest(unittest.TestCase):
                              ['/*', '  X-Robots-Tag: noindex, nofollow'])
             page = (out/'index.html').read_text(encoding='utf-8')
             self.assertIn('<meta name="robots" content="noindex, nofollow">', page)
-            for token in ('游ゴシック', 'ヒラギノ', 'font-plots/', 'font-picker',
-                          'registerFontPlot', 'data:font/woff', 'Yu Gothic', 'Hiragino'):
+            for token in ('id="font-picker"', '游ゴシック Regular', 'ヒラギノ角ゴ ProN W3',
+                          'type="file"', "connect-src 'none'"):
+                self.assertTrue(token in page, token)
+            for token in ('font-plots/', 'registerFontPlot', 'data:font/', 'data:application/font',
+                          'base64,d09G', 'base64,dHRj', '/*web*/', '__DEVICE_'):
                 self.assertFalse(token in page, token)
             data = json.loads(page.split('id="glyph-data">')[1].split('</script>')[0])
             self.assertEqual(data['font']['family'], 'Noto Sans JP')
             self.assertEqual(len(data['glyphs']), 6540)
+            for key in ('yu', 'hira'):
+                table = json.loads(page.split(f'id="device-{key}">')[1].split('</script>')[0])
+                self.assertEqual(set(table), set(data['glyphs']))
+                for ch, record in table.items():
+                    dx, dy, radius, area, strokes = record
+                    self.assertTrue(all(type(x) in (int, float) for x in (dx, dy, radius, area)))
+                    self.assertTrue(0 < radius <= 4 and 0 < area < 240**2)
+                    self.assertEqual(len(strokes), len(data['glyphs'][ch]['strokes']), ch)
+                    for stroke in strokes:
+                        self.assertEqual(len(stroke), 4)
+                        self.assertTrue(all(type(x) in (int, float) and 0 <= x <= 240 for x in stroke))
+                expected = {'yu': [54, 91.1, 185.3, 91.1], 'hira': [53.04, 84.06, 187.63, 84.06]}
+                self.assertEqual(table['木'][4][0], expected[key])
             self.assertLess((out/'index.html').stat().st_size, 25 * 1024 * 1024)
+
+    def test_offline_keeps_local_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'offline.html'
+            subprocess.run([sys.executable, str(ROOT/'src/build.py'), '--output', str(out)], check=True)
+            html = out.read_text(encoding='utf-8')
+            self.assertTrue('window.registerFontPlot' in html and 'font-plots/' in html)
+            self.assertFalse('id="device-yu"' in html or '/*web*/' in html or '__DEVICE_' in html)
 
     def test_unrelated_files_are_not_published(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -2,6 +2,7 @@
 
 from catalog_data import load_catalog
 from marker_counts import check_catalog
+from device_data import validate_table
 
 import argparse
 import base64
@@ -14,16 +15,25 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def select_fonts(template, public):
+def select_fonts(template, public, glyphs):
     # Keep the offline HTML byte-identical, including embedded label fonts.
-    for start, end in [('<!--local-->', '<!--/local-->'), ('/*local*/', '/*/local*/')]:
-        if template.count(start) != template.count(end):
-            raise ValueError('Unbalanced local font markers')
-        template = re.sub(re.escape(start) + '(.*?)' + re.escape(end),
-                          '' if public else r'\1', template, flags=re.S)
+    for name, keep in [('local', not public), ('web', public)]:
+        for start, end in [(f'<!--{name}-->', f'<!--/{name}-->'), (f'/*{name}*/', f'/*/{name}*/')]:
+            if template.count(start) != template.count(end):
+                raise ValueError('Unbalanced font markers')
+            template = re.sub(re.escape(start) + '(.*?)' + re.escape(end),
+                              r'\1' if keep else '', template, flags=re.S)
     if public:
-        if any(token in template for token in ('font-plots/', '游ゴシック', 'ヒラギノ', 'font-picker')):
-            raise ValueError('Local fonts must not be included in the public page')
+        scripts = []
+        for key in ('yu', 'hira'):
+            rows = json.loads((HERE.parent/'sources'/f'device-{key}.json').read_text(encoding='utf-8'))
+            validate_table(rows, glyphs)
+            payload = json.dumps(rows, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+            scripts.append(f'<script type="application/json" id="device-{key}">{payload}</script>')
+        template = template.replace('__DEVICE_TABLES__', '\n  '.join(scripts))
+        template = template.replace('__DEVICE_JS__', (HERE/'device_fonts.js').read_text(encoding='utf-8'))
+        if any(token in template for token in ('font-plots/', 'data:font/', 'registerFontPlot', '__DEVICE_')):
+            raise ValueError('Public pages must not contain offline font resources')
         return template.replace('<title>', '<meta name="robots" content="noindex, nofollow">\n  <title>', 1)
     for key in ('yu', 'hira'):
         relative = f'font-plots/{key}/label.woff'
@@ -41,7 +51,7 @@ def main():
     parser.add_argument('--metrics', type=Path, default=HERE/'type-metrics.json')
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument('--output', type=Path, help='offline HTML file')
-    target.add_argument('--pages', type=Path, help='dedicated output directory for Noto Sans JP only')
+    target.add_argument('--pages', type=Path, help='public build with local-device font support')
     parser.add_argument('--marker-report', type=Path, help='write distinct-position parity and shared endpoints as JSON')
     parser.add_argument('--position-report', type=Path, help='check fitted kanji endpoints against the printed strokes')
     args = parser.parse_args()
@@ -69,7 +79,7 @@ def main():
         write_position_report(kanji, args.position_report)
     data['typesetting'] = metrics
     template = (HERE/'app.html').read_text(encoding='utf-8')
-    template = select_fonts(template, public=bool(args.pages))
+    template = select_fonts(template, bool(args.pages), data['glyphs'])
     if template.count('__GLYPH_DATA__') != 1:
         raise ValueError('The HTML template has no unique slot for the data')
     payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')

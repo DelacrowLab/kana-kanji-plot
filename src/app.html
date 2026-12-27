@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="author" content="DelacrowLab">
-  <title>筆順プロット</title>
+<!--web-->  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!--/web-->  <title>筆順プロット</title>
   <style>
     :root {
       color-scheme: light;
@@ -50,7 +51,7 @@
     .search { container-type: inline-size; gap: 12px; padding: 7px 12px; margin-top: 4px; }
     .search svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
     .search input { width: 100%; min-width: 0; border: 0; font-size: 19px; line-height: 28.5px; background: transparent; }
-    @media (min-width: 821px) {
+    @media (min-width: 821px)/*web*/ and (min-height: 541px), (min-width: 961px)/*/web*/ {
       .search input { font-size: clamp(13px, calc((100cqi - 53px) / var(--columns, 1)), 19px); }
     }
     #clear-character { display: grid; place-items: center; flex: none; width: 36px; min-height: 40px;
@@ -111,14 +112,18 @@
 /*local*/    @font-face { font-family: PlotNotoLabel; src: url(data:font/woff;base64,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) format("woff"); }
     @font-face { font-family: PlotYuLabel; src: local("YuGothic-Regular"), url("font-plots/yu/label.woff") format("woff"); }
     @font-face { font-family: PlotHiraLabel; src: local("HiraKakuProN-W3"), url("font-plots/hira/label.woff") format("woff"); }
-    #font-picker [data-font="noto"] { font-family: PlotNotoLabel, sans-serif; }
+/*/local*//*web*/    #device-help { margin: 8px 0; font-size: 13px; color: var(--muted); }
+    #device-help button { margin: 7px 0 4px; width: 100%; font-weight: 550; }
+    #device-help small { display: block; font-size: 12px; }
+    #device-help [role="status"] { overflow-wrap: anywhere; }
+/*/web*/    #font-picker [data-font="noto"] { font-family: PlotNotoLabel, sans-serif; }
     #font-picker [data-font="yu"] { font-family: PlotYuLabel, "Yu Gothic", sans-serif; }
     #font-picker [data-font="hira"] { font-family: PlotHiraLabel, "Hiragino Sans", sans-serif; }
     #font-picker [data-font] { font-weight: 400; font-synthesis: none; }
     #font-picker > label { display: block; font-size: 13px; margin-bottom: 5px; }
     #font-picker button { text-align: left; overflow-wrap: anywhere; }
     #font-picker > button::after { flex-shrink: 0; }
-/*/local*/    .row-group th { position: static; padding: 5px 8px; background: var(--surface); font-weight: 640; }
+    .row-group th { position: static; padding: 5px 8px; background: var(--surface); font-weight: 640; }
     figure.multiple { width: 100%; }
     .mobile-actions { gap: 6px; flex-wrap: wrap; }
     #catalog { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -185,7 +190,7 @@
     .slider-setting { display: grid; grid-template-columns: auto minmax(52px,1fr) 38px; align-items: center;
       gap: 8px; min-height: 44px; }
     .slider-setting output { text-align: right; font-size: 13px; }
-    @media (min-width: 821px) {
+    @media (min-width: 821px)/*web*/ and (min-height: 541px), (min-width: 961px)/*/web*/ {
       main { height: max(490px,100svh); grid-template-rows: minmax(0,1fr) auto; }
       #library-slot { grid-area: 1 / 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 0; }
       #library { display: flex; flex-direction: column; min-height: 0; }
@@ -237,7 +242,7 @@
     dialog { padding: 20px; color: var(--ink); background: white; width: min(100%,500px); max-height: 90svh; border: 1px solid var(--line); border-radius: 3px; }
     dialog::backdrop { background: rgb(34 36 38 / 30%); }
     [hidden], .compact { display: none !important; }
-    @media (max-width: 820px) {
+    @media (max-width: 820px)/*web*/, (max-width: 960px) and (max-height: 540px)/*/web*/ {
       main { display: block; min-height: 0; }
       main aside { display: none; }
       .detail { padding: 20px 14px 24px; }
@@ -252,7 +257,87 @@
       .glyph-list { grid-template-columns: repeat(auto-fit,minmax(44px,1fr)); }
       #save .ruled { margin-top: 0; border: 0; padding: 0; }
     }
-  </style>
+/*web*/    @media (max-width: 820px), (max-width: 960px) and (max-height: 540px) {
+      main { display: flex; flex-direction: column; min-height: 100svh; min-height: 100dvh; }
+      .detail {
+        flex: 1 0 auto; gap: 10px;
+        padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+                 0 max(14px, env(safe-area-inset-left));
+      }
+      .detail > .search, .detail > .heading, .detail > #status.is-error {
+        width: min(100%, 560px); margin: 0 auto;
+      }
+      .search input { font-size: clamp(16px, calc((100cqi - 58px) / var(--columns, 1)), 19px); }
+      #clear-character { width: 44px; min-height: 44px; }
+      .detail > .heading:has(#metadata:empty):has(nav[hidden]) { display: none; }
+      #classification { line-height: 1.35; overflow-wrap: anywhere; font-size: 13px; }
+      #metadata { font-size: clamp(18px, calc(98cqi / var(--columns, 1)), 32px); line-height: 1.25; }
+      .detail figure { width: min(100%, 440px, max(180px, calc(100svh - 300px))); padding: 4px 0; }
+      .detail figure.multiple { width: min(100%,680px); }
+      figcaption { margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }
+      .mobile-actions {
+        display: grid !important; grid-template-columns: 1fr 1.25fr 1fr; gap: 6px;
+        position: sticky; bottom: 0; z-index: 1;
+        width: min(100%,560px); margin-inline: auto;
+        padding-block: 8px max(8px, env(safe-area-inset-bottom)); background: var(--surface);
+      }
+      .mobile-actions button { min-width: 0; padding-inline: 3px; font-size: 14px; }
+      .detail:has(#preview circle) [data-open="save"] { background: var(--accent); color: white; border-color: var(--accent); }
+      footer { padding: 0 max(14px, calc((100% - 560px)/2)) max(4px,env(safe-area-inset-bottom)); }
+      body:has(dialog[open]) { overflow: hidden; }
+      #panel {
+        width: min(100%, 540px); max-width: 100%; max-height: 90dvh; padding: 0;
+        border-width: 1px 0 0; overflow: hidden;
+      }
+      #panel[open] { display: flex; flex-direction: column; }
+      #panel:has(#library) { height: 100dvh; max-height: 100dvh; border: 0; }
+      .sheet-bar {
+        display: flex; align-items: center; gap: 4px; flex: none; background: var(--surface);
+        padding: 4px 8px 0; border-bottom: 1px solid var(--line);
+      }
+      #panel:has(#library) .sheet-bar { padding-top: max(6px, env(safe-area-inset-top)); }
+      .sheet-bar button { flex: 1; padding: 6px 2px; border: 0; border-radius: 0; background: transparent;
+        font-size: 13px; color: var(--muted); }
+      .sheet-bar [data-sheet="inspector"] { flex: 1.35; }
+      .sheet-bar [aria-pressed="true"] { color: var(--ink); background: white; font-weight: 640;
+        box-shadow: inset 0 -2px #c71d27; }
+      .sheet-bar [data-close] { flex: 0 0 44px; font-size: 23px; line-height: 1; }
+      #panel-body {
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+        padding: 14px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom))
+                 max(16px,env(safe-area-inset-left));
+      }
+      #panel #library { flex: 1; }
+      #reading { min-height: 44px; font-size: 16px; }
+      #catalog { flex: 1; min-height: 100px; }
+      #font-current { min-width: 0; overflow-wrap: anywhere; }
+      .picker-options { overscroll-behavior: contain; max-height: min(42dvh,260px); }
+      .picker-options button { display: flex; align-items: center; justify-content: space-between;
+        gap: 4px; padding-inline: 8px; font-size: 14px; }
+      #inspector .marks { flex-wrap: wrap; gap: 2px 16px; }
+      #stroke-panel { margin-top: 12px; }
+      #stroke-panel .table-box { height: auto; max-height: min(34dvh, 260px); }
+      #save .png-pair-setting { min-height: 44px; }
+      #save button:not(.close) { min-height: 48px; }
+      #save-result { overflow-wrap: anywhere; }
+    }
+    @media (min-width: 520px) and (max-width: 960px) and (max-height: 540px) and (orientation: landscape) {
+      .detail {
+        display: grid; grid-template-columns: minmax(150px, min(42vw, calc(100dvh - 98px))) minmax(0, 1fr);
+        grid-template-rows: auto auto auto 1fr; gap: 6px 16px; align-items: center;
+      }
+      .detail > figure { grid-area: 1 / 1 / 5 / 2; width: 100%; padding: 0; }
+      .detail .mobile-actions { align-self: end; position: static; }
+      .detail:has(figure.multiple) {
+        grid-template-columns: min(55vw, calc(100vw - 312px), calc(134dvh - 138px)) minmax(0, 1fr);
+      }
+      .detail > .mobile-actions { grid-row: 4; grid-column: 2; }
+      .detail > .heading { grid-column: 2; }
+      #panel { max-height: 96dvh; }
+      #panel #library { flex: 1 0 auto; }
+      #panel #catalog { min-height: 160px; }
+    }
+/*/web*/  </style>
 </head>
 <body>
   <main>
@@ -301,12 +386,20 @@
     <aside id="tools-slot">
       <section id="inspector" aria-labelledby="settings-title">
         <h2 id="settings-title">表示設定</h2>
-<!--local-->        <div class="group-picker" id="font-picker">
+        <div class="group-picker" id="font-picker">
           <label id="font-label" for="plot-font">書体</label>
           <button id="plot-font" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="font-options" aria-labelledby="font-label font-current"><span id="font-current" data-font="noto">Noto Sans JP Regular</span></button>
           <div id="font-options" class="picker-options" role="menu" aria-labelledby="font-label" hidden></div>
         </div>
-<!--/local-->        <div class="marks">
+<!--web-->        <div id="device-help" hidden>
+          <p id="device-message" role="status" aria-live="polite"></p>
+          <div id="device-choice" hidden>
+            <input type="file" accept=".ttf,.ttc,.otf,.otc" id="device-file" hidden>
+            <button type="button" id="choose-file" aria-describedby="device-message">端末のフォントを選択</button>
+            <small>TTF・TTC・OTF・OTC に対応。ファイルは端末内でのみ使用します。</small>
+          </div>
+        </div>
+<!--/web-->        <div class="marks">
           <label><input id="show-letter" type="checkbox" checked>文字</label>
           <label><input id="show-starts" type="checkbox" checked>始点</label>
           <label><input id="show-ends" type="checkbox" checked>終点</label>
@@ -358,8 +451,11 @@
     </footer>
   </main>
   <dialog id="panel">
-    <div id="panel-body"></div>
-    <button class="compact close" data-close>閉じる</button>
+<!--web-->    <div class="sheet-bar" role="group" aria-label="パネル切替">
+      <button type="button" data-close aria-label="閉じる">×</button>
+    </div>
+<!--/web-->    <div id="panel-body"></div>
+<!--local-->    <button class="compact close" data-close>閉じる</button><!--/local-->
   </dialog>
   <dialog id="credits" aria-labelledby="credits-title">
     <div class="heading"><h2 id="credits-title">収録文字と出典</h2>
@@ -368,9 +464,10 @@
         <p>制作　<strong>DelacrowLab</strong></p>
         <p>教育漢字の学年は文部科学省の<a href="https://www.mext.go.jp/content/20230120-mxt_kyoiku02-100002604_01.pdf#page=44" target="_blank" rel="noopener noreferrer">学年別漢字配当表</a>に従っています。</p>
         <p>常用漢字2,136字、<a href="https://www.jpo.go.jp/system/process/shutugan/pcinfo/make/document/doc_rules/100121338.pdf" target="_blank" rel="noopener noreferrer">JIS第1水準・第2水準</a>をそれぞれ2,965字・3,390字、ひらがな88字、カタカナ93字を収録。重複を除いて計6,540字です。JISの各水準の一覧は区点順です。教育漢字以外の1,110字は文化庁の<a href="https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/joyokanjihyo_sakuin/" target="_blank" rel="noopener noreferrer">常用漢字表の代表音訓索引</a>順です。濁音・半濁音、小書き、旧仮名、繰り返し記号を含みます。</p>
-        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。<!--local-->游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。<!--/local--></p>
+        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。<!--local-->游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。<!--/local--><!--web-->游ゴシック Regularとヒラギノ角ゴ ProN W3は端末の書体を使用します。選んだファイルは送信せず、このページを開いている間だけ利用します。追加書体のSVGでは文字を画像として埋め込み、点を編集できる円として保存します。<!--/web--></p>
   </dialog>
-  <script type="application/json" id="glyph-data">__GLYPH_DATA__</script>
+<!--web-->  __DEVICE_TABLES__
+<!--/web-->  <script type="application/json" id="glyph-data">__GLYPH_DATA__</script>
   <script>
     'use strict';
 
@@ -432,9 +529,9 @@
     let activeCharacter = '';
     let activeLetters = [];
     let composing = false;
-    const fontNames = {noto: 'Noto Sans JP Regular'/*local*/, yu: '游ゴシック Regular', hira: 'ヒラギノ角ゴ ProN W3'/*/local*/};
-/*local*/    const plots = {yu: new Map(), hira: new Map()};
-    const pendingPlots = new Map();
+    const fontNames = {noto: 'Noto Sans JP Regular', yu: '游ゴシック Regular', hira: 'ヒラギノ角ゴ ProN W3'};
+    const plots = {yu: new Map(), hira: new Map()};
+/*local*/    const pendingPlots = new Map();
 /*/local*/    let plotFont = 'noto';
     let revision = 0;
     let run = layoutRun('');
@@ -461,8 +558,9 @@
       return pendingPlots.get(file);
     }
 
-/*/local*/    function displayedGlyph(ch) {
-      return /*local*/plotFont === 'noto' ? /*/local*/DATA.glyphs[ch]/*local*/ : plots[plotFont].get(ch).glyph/*/local*/;
+/*/local*//*web*/__DEVICE_JS__
+/*/web*/    function displayedGlyph(ch) {
+      return plotFont === 'noto' ? DATA.glyphs[ch] : plots[plotFont].get(ch).glyph;
     }
 
     const inputAliases = {叱:'𠮟', 剥:'剝', 填:'塡', 頬:'頰'};
@@ -501,7 +599,7 @@
           items.push({ch, dx: pen, dy: 0});
           pen += em;
         } else {
-          const [advance, offsetX, offsetY] = /*local*/plotFont === 'noto' ? /*/local*/metrics.glyphs[ch]/*local*/ : plots[plotFont].get(ch).metrics/*/local*/;
+          const [advance, offsetX, offsetY] = plotFont === 'noto' ? metrics.glyphs[ch] : plots[plotFont].get(ch).metrics;
           items.push({ch, dx: pen + offsetX, dy: offsetY});
           pen += advance;
         }
@@ -528,7 +626,11 @@
         const multiple = run.items.length > 1;
         const transform = multiple || dx || dy ? {transform: `translate(${dx} ${dy})`} : {};
         const suffix = multiple ? '-' + (position + 1) : '';
-        letter.append(svgNode('path', {id: '字形' + suffix, d: glyph.outline, 'fill-rule': 'nonzero', ...transform}));
+/*web*/        if (plotFont !== 'noto') {
+          letter.append(svgNode('image', {id: '字形' + suffix, href: glyph.image, width: 240, height: 240,
+            opacity: Number(tone.value) / 100, ...transform}));
+        } else
+/*/web*/        letter.append(svgNode('path', {id: '字形' + suffix, d: glyph.outline, 'fill-rule': 'nonzero', ...transform}));
         for (const [index, coords] of glyph.strokes.entries()) {
           ordinal++;
           if (filter && ordinal !== filter) continue;
@@ -751,13 +853,14 @@
       activeCharacter = valid ? value : '';
       activeLetters = valid ? chars : [];
       const current = ++revision;
-      const missing = /*local*/valid && plotFont !== 'noto'
-        ? [...new Set(chars)].filter(ch => !plots[plotFont].has(ch)) : /*/local*/[];
+      const missing = /*web*/device.prepare(plotFont, activeLetters) ? [] : activeLetters;
+      /*/web*//*local*/valid && plotFont !== 'noto'
+        ? [...new Set(chars)].filter(ch => !plots[plotFont].has(ch)) : [];/*/local*/
       const ready = valid && !missing.length;
       run = layoutRun(ready ? value : '');
-      blank.textContent = missing.length ? '字形を読み込み中…' : '';
+      blank.textContent = missing.length ? /*web*/device.notice()/*/web*//*local*/'字形を読み込み中…'/*/local*/ : '';
       const caption = document.querySelector('figcaption');
-      caption.hidden = !valid;
+      caption.hidden = !valid/*web*/ || !ready/*/web*/;
       caption.textContent = valid ? fontNames[plotFont] : '';
       activeGroup = valid ? Object.keys(DATA.groups).find(group => DATA.groups[group].includes(chars[0])) : '';
       activeGroup = jisCollection[activeGroup] ?? activeGroup;
@@ -827,7 +930,7 @@
       const title = svgNode('title');
       title.textContent = `${character}の筆順プロット`;
       const credits = svgNode('metadata');
-      credits.textContent = `Stroke endpoints adapted from KanjiVG, Ulrich Apel and contributors, https://kanjivg.tagaini.net/, CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/. Glyph outline: ${fontNames[plotFont]}${plotFont === 'noto' ? ', SIL OFL 1.1' : ''}.`;
+      credits.textContent = `Stroke endpoints adapted from KanjiVG, Ulrich Apel and contributors, https://kanjivg.tagaini.net/, CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/. Glyph /*web*/${plotFont === 'noto' ? 'outline' : 'image'}/*/web*//*local*/outline/*/local*/: ${fontNames[plotFont]}${plotFont === 'noto' ? ', SIL OFL 1.1' : ''}.`;
       const { letter, dots, startsLayer, endsLayer } = createLayers(layout, visibleOnly ? selectedStroke : 0, letterVisible);
       if (visibleOnly && !starts.checked) startsLayer.remove();
       if (visibleOnly && !ends.checked) endsLayer.remove();
@@ -1132,7 +1235,7 @@
     });
 
     // Reuse the desktop controls in mobile dialogs so settings and focus stay in sync.
-    const compact = matchMedia('(max-width: 820px)');
+    const compact = matchMedia('(max-width: 820px)/*web*/, (max-width: 960px) and (max-height: 540px)/*/web*/');
     const panelBody = document.getElementById('panel-body');
     const closePanel = panel.querySelector('[data-close]');
     const docks = new Map();
@@ -1148,9 +1251,10 @@
       trigger.addEventListener('click', () => {
         restorePanels();
         panelBody.append(...sections);
-        closePanel.textContent = content.id === 'library' ? '字形に戻る' : '閉じる';
-        panel.setAttribute('aria-labelledby', content.getAttribute('aria-labelledby'));
-        panel.showModal();
+/*local*/        closePanel.textContent = content.id === 'library' ? '字形に戻る' : '閉じる';
+/*/local*/        panel.setAttribute('aria-labelledby', content.getAttribute('aria-labelledby'));
+/*web*/        showSheet(content.id);
+/*/web*//*local*/        panel.showModal();/*/local*/
         if (content.id === 'library') revealSelection();
       });
     }
@@ -1160,7 +1264,70 @@
     }
     panel.addEventListener('close', () => { if (!panel.open) restorePanels(); });
     compact.addEventListener('change', () => { if (panel.open) panel.close(); });
-    clearInput.addEventListener('click', () => {
+/*web*/    // Keep a single input (including the clear button, IME state and status) in both views.
+    const detail = document.querySelector('.detail');
+    const search = input.closest('.search');
+    const searchDock = document.createComment('search');
+    search.before(searchDock);
+    function placeSearch(inLibrary = panel.open && panelBody.contains(searchDock)) {
+      if (composing) return;
+      const onPage = compact.matches && !inLibrary;
+      const parent = onPage ? detail : searchDock.parentNode;
+      if (search.parentNode === parent) return;
+      const focused = document.activeElement === input;
+      const start = input.selectionStart, end = input.selectionEnd;
+      if (onPage) detail.prepend(search, status);
+      else searchDock.after(search, status);
+      if (focused && !panel.open) {
+        input.focus({preventScroll: true});
+        input.setSelectionRange(start, end);
+      }
+    }
+    function adaptSearch() {
+      if (compact.matches) input.setAttribute('enterkeyhint', 'done');
+      else input.removeAttribute('enterkeyhint');
+      placeSearch();
+    }
+    adaptSearch();
+    compact.addEventListener('change', adaptSearch);
+    input.addEventListener('compositionend', () => queueMicrotask(() => placeSearch()));
+    input.addEventListener('keydown', event => {
+      if (compact.matches && !panel.open && event.key === 'Enter' && !event.isComposing &&
+          !composing && event.keyCode !== 229) input.blur();
+    });
+    const sheetBar = panel.querySelector('.sheet-bar');
+    const sheetButtons = new Map();
+    for (const trigger of document.querySelectorAll('[data-open]')) {
+      const tab = document.createElement('button');
+      const id = trigger.dataset.open;
+      tab.dataset.sheet = id;
+      tab.textContent = trigger.textContent;
+      tab.addEventListener('click', () => {
+        if (tab.getAttribute('aria-pressed') !== 'true') trigger.click();
+      });
+      sheetBar.insertBefore(tab, closePanel);
+      sheetButtons.set(id, tab);
+    }
+    function showSheet(id) {
+      placeSearch(id === 'library');
+      for (const [key, tab] of sheetButtons) tab.setAttribute('aria-pressed', String(key === id));
+      if (!panel.open) panel.showModal();
+      panelBody.scrollTop = 0;
+      sheetButtons.get(id).focus({preventScroll: true});
+    }
+    panel.addEventListener('close', () => { if (!panel.open) placeSearch(false); });
+    let startedOutside = false;
+    function outsidePanel(event) {
+      if (event.target !== panel) return false;
+      const rect = panel.getBoundingClientRect();
+      return event.clientX < rect.left || event.clientX > rect.right ||
+             event.clientY < rect.top || event.clientY > rect.bottom;
+    }
+    panel.addEventListener('pointerdown', event => { startedOutside = outsidePanel(event); });
+    panel.addEventListener('click', event => {
+      if (startedOutside && outsidePanel(event)) panel.close();
+    });
+/*/web*/    clearInput.addEventListener('click', () => {
       chooseCharacter('');
       input.focus();
     });
@@ -1208,11 +1375,12 @@
       });
     }
     pngPair.addEventListener('change', describePreview);
-/*local*/    const fontOptions = document.getElementById('font-options');
+    const fontOptions = document.getElementById('font-options');
     const closeFonts = bindPicker(document.getElementById('plot-font'), fontOptions);
     function setPlotFont(font) {
       plotFont = font;
-      const label = document.getElementById('font-current');
+/*web*/      device.select(font);
+/*/web*/      const label = document.getElementById('font-current');
       label.dataset.font = font;
       label.textContent = fontNames[font];
       for (const option of fontOptions.children) option.setAttribute('aria-checked', String(option.value === font));
@@ -1233,7 +1401,7 @@
       });
       fontOptions.append(option);
     }
-/*/local*/    pngButton.addEventListener('click', downloadPng);
+    pngButton.addEventListener('click', downloadPng);
     exportButton.addEventListener('click', () => {
       if (run.items.length && !composing) saveBlob(makeExportSvg(activeCharacter, false), activeCharacter, 'svg');
     });

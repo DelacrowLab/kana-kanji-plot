@@ -121,7 +121,17 @@ python3 src/build.py --pages dist
 
 Cloudflare PagesではGitHubの本番ブランチを `main`、ビルドコマンドを上記のコマンド、出力先を `dist` に指定します。`dist` は公開専用です。他のファイルが入っているとビルドを中止します。
 
-公開版の字形はNoto Sans JP Regularのみです。検索結果への掲載を避けるため、HTMLのrobotsメタタグと `_headers` の両方で `noindex, nofollow` を指定します。URLを知っている人はログインせずに閲覧できます。
+[Web版](https://kana-kanji-plot.pages.dev/) はNoto Sans JP Regularを標準にしています。スマホでは画面上部の入力欄に文字を入力し、表示設定で書体を切り替えます。
+
+游ゴシック Regularとヒラギノ角ゴ ProN W3は利用者の端末にある書体を使います。ブラウザーが自動で読み込めない場合は「端末のフォントを選択」から該当するファイルを開いてください。ファイルはページを開いている間だけ端末内で使います。書体を読み込めないときや字形の面積と点の位置の検査で不一致を検出したときは保存できません。その場合もNoto Sans JPに戻して使えます。
+
+追加2書体のSVGでは文字を透過PNGとして埋め込み、始点と終点を編集できる円として別レイヤーに保存します。画像を開く端末にその書体がなくても表示できます。Noto Sans JPの文字は従来どおりパスで保存します。
+
+追加書体の校正データを更新した場合は、手元の `font-plots/` とfontToolsを使って `python3 src/device_data.py` を実行し、`sources/device-yu.json` と `sources/device-hira.json` を更新します。公開用テーブルには配置の補正量、半径、照合用の面積と画ごとの端点座標を収録します。追加書体のフォントファイルと輪郭は公開対象に含めません。
+
+スマホ版の操作試験にはNode.jsとPlaywrightを使います。ビルド後に `node src/smoke_pages.cjs` でChromium、`node src/smoke_pages.cjs webkit` でWebKitを試験できます。各エンジンは事前にPlaywrightでインストールしてください。既存のChromeを使う場合は環境変数 `TEST_BROWSER` に実行ファイルのパスを指定します。
+
+検索結果への掲載を避けるため、HTMLのrobotsメタタグと `_headers` の両方で `noindex, nofollow` を指定します。URLを知っている人はログインせずに閲覧できます。
 
 ### 複数書体の回帰試験
 
