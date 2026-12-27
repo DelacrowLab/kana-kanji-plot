@@ -152,6 +152,83 @@ async function test() {
     await el('#catalog button').first().click();
     await el('#panel').waitFor({state: 'hidden'});
     assert(await dots.count() > 0);
+    // Changing sheets or dismissing one must not change the PNG's stroke filter.
+    const enter = async value => {
+      await input.fill(value);
+      await page.keyboard.press('Enter');
+    };
+    const group = async key => {
+      await el('#catalog-group').tap();
+      await el('[data-group="' + key + '"]').tap();
+    };
+    const check = (ok, reason) => { if (!ok) errors.push(reason); };
+    await enter('木');
+    const selectSecond = async () => {
+      await el('[data-open=inspector]').tap();
+      const second = el('#rows button[value="2"]');
+      if (await second.getAttribute('aria-pressed') !== 'true') await second.tap();
+      assert.equal(await dots.count(), 2);
+    };
+    await selectSecond();
+    await el('[data-sheet=save]').tap();
+    await page.getByText('保存時の背景', {exact: true}).tap();
+    check((await el('#png-state').textContent()).includes('第2画') && await dots.count() === 2,
+          'Save caption cleared the stroke');
+    await close();
+    await selectSecond();
+    await page.touchscreen.tap(20, 20);
+    await el('#panel').waitFor({state: 'hidden'});
+    check(await dots.count() === 2, 'Backdrop cleared the stroke');
+    await el('#preview').tap({position: {x: 4, y: 4}});
+    assert.equal(await dots.count(), 8);
+
+    await el('[data-open=library]').tap();
+    await el('#append-mode').tap();
+    for (const [key, ch, prefix] of [['hiragana', 'あ', ''], ['common', '鬱', 'うつ']]) {
+      await group(key);
+      if (prefix) await el('#reading').fill(prefix);
+      const button = el('#catalog').getByRole('button', {name: ch, exact: true});
+      await button.tap();
+      assert.equal(await input.inputValue(), '木' + ch);
+      await button.tap();
+      assert.equal(await input.inputValue(), '木');
+      check(await el('#catalog > #' + key).count() === 1 && await el('#reading').inputValue() === prefix,
+            'Undo lost the catalog or reading in ' + key);
+    }
+    await el('#append-mode').tap();
+    await group('jis2');
+    await close();
+    check(await el('#prev').isEnabled() && await el('#next').isEnabled(), '木 lost grade navigation');
+    await el('#next').tap();
+    check(await input.inputValue() === '本', '木 should advance within grade 1');
+    await el('[data-open=library]').tap();
+    await group('common');
+    await el('#reading').fill('うつ');
+    await close();
+    check(await el('#prev').isEnabled() && await el('#next').isEnabled(), 'Reading hid 本 navigation');
+    await enter('鬱');
+    assert(await el('#prev').isDisabled() && await el('#next').isDisabled(), 'Only 鬱 matches うつ');
+    await el('[data-open=library]').tap();
+    await group('every');
+    await close();
+    await enter('ぁ');
+    assert(await el('#prev').isDisabled() && await el('#next').isEnabled());
+    await enter('鬱');
+    for (const [width, height] of [[844, 390], [568, 320], [390, 844]]) {
+      await page.setViewportSize({width, height});
+      await el('[data-open=library]').tap();
+      const selected = el('#catalog button[aria-pressed=true]');
+      assert.equal(await selected.textContent(), '鬱');
+      check(await selected.evaluate(async button => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const rect = button.getBoundingClientRect();
+        return ['#panel-body', '#catalog'].every(selector => {
+          const bounds = document.querySelector(selector).getBoundingClientRect();
+          return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+        });
+      }), '鬱 outside the visible list at ' + width);
+      await close();
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

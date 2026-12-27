@@ -776,7 +776,12 @@
       scrollFrame = requestAnimationFrame(() => {
         const selected = choices.get(activeLetters.at(-1));
         if (!selected || !catalog.clientHeight || !selected.offsetHeight) return;
-        const item = selected.getBoundingClientRect();
+/*web*/        // In landscape the outer sheet scrolls instead of the catalog.
+        if (panel.open && panelBody.contains(catalog)) {
+          selected.scrollIntoView({block: 'nearest', inline: 'nearest'});
+          return;
+        }
+/*/web*/        const item = selected.getBoundingClientRect();
         const bounds = catalog.getBoundingClientRect();
         if (item.top < bounds.top || item.bottom > bounds.bottom)
           catalog.scrollTop += item.top - bounds.top - (catalog.clientHeight - item.height) / 2;
@@ -829,8 +834,9 @@
     }
 
     function navigationLetters() {
-      if (catalogGroup === 'every' || Object.hasOwn(collections, catalogGroup) || catalogGroup === activeGroup) return visibleLetters;
-      return Array.from(catalogGroups[activeGroup] ?? '');
+/*web*/      if (visibleLetters.includes(activeLetters[0])) return visibleLetters;
+/*/web*//*local*/      if (catalogGroup === 'every' || Object.hasOwn(collections, catalogGroup) || catalogGroup === activeGroup) return visibleLetters;
+/*/local*/      return Array.from(catalogGroups[activeGroup] ?? '');
     }
 
     function updateNavigation() {
@@ -848,7 +854,7 @@
       if (target) chooseCharacter(activeCharacter.replace(activeLetters[0], target));
     }
 
-    function updateCharacter() {
+    function updateCharacter(/*web*/{keepCatalog = false} = {}/*/web*/) {
       arrowCandidate = '';
       lastAppended = '';
       if (composing) return;
@@ -886,8 +892,8 @@
       input.style.setProperty('--columns', columns);
 /*web*/      syncSearchCopy();
 /*/web*/      if (valid) {
-        if (chars.length === 1 && !catalogGroups[catalogGroup].includes(chars[0])) setCatalog(activeGroup);
-        if (chars.length === 1 && reading.value && !visibleLetters.includes(chars[0])) {
+        if (/*web*/!keepCatalog && /*/web*/chars.length === 1 && !catalogGroups[catalogGroup].includes(chars[0])) setCatalog(activeGroup);
+        if (/*web*/!keepCatalog && /*/web*/chars.length === 1 && reading.value && !visibleLetters.includes(chars[0])) {
           reading.value = '';
           renderCatalog();
         }
@@ -929,9 +935,9 @@
       }
 /*/local*/    }
 
-    function chooseCharacter(character) {
+    function chooseCharacter(character/*web*/, options/*/web*/) {
       input.value = character;
-      updateCharacter();
+      updateCharacter(/*web*/options/*/web*/);
     }
 
     function makeExportSvg(character, visibleOnly, letterVisible = showLetter.checked) {
@@ -1103,7 +1109,7 @@
         const prefix = appendMode.checked ? normalizeInput(input.value) : '';
         const letters = lettersOnly(prefix);
         if (appendMode.checked && lastAppended === character && prefix.endsWith(character)) {
-          chooseCharacter(prefix.slice(0, -character.length));
+          chooseCharacter(prefix.slice(0, -character.length)/*web*/, {keepCatalog: true}/*/web*/);
           return;
         }
         lastAppended = '';
@@ -1216,7 +1222,9 @@
     next.addEventListener('click', () => moveCharacter(1));
     document.addEventListener('click', event => {
       const row = event.target.closest('#rows tr');
-      const button = row?.querySelector('button');
+/*web*/      // Dialog dismissals and taps on sheet labels are not preview clicks.
+      if (!row && event.target.closest('#panel')) return;
+/*/web*/      const button = row?.querySelector('button');
       if (button) {
         const number = Number(button.value);
         selectStroke(number === selectedStroke ? 0 : number);
@@ -1340,6 +1348,11 @@
       if (compact.matches && !panel.open && event.key === 'Enter' && !event.isComposing &&
           !composing && event.keyCode !== 229) input.blur();
     });
+    matchMedia('(orientation: landscape)').addEventListener('change', () => {
+      if (panel.open && panelBody.contains(catalog)) revealSelection();
+    });
+    // WebKit does not always synthesize a click on a passive SVG tap target.
+    preview.addEventListener('click', () => selectStroke(0));
     const sheetBar = panel.querySelector('.sheet-bar');
     const sheetButtons = new Map();
     for (const trigger of document.querySelectorAll('[data-open]')) {
