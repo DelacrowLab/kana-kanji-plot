@@ -117,8 +117,8 @@
     #device-help small { display: block; font-size: 12px; }
     #device-help [role="status"] { overflow-wrap: anywhere; }
 /*/web*/    #font-picker [data-font="noto"] { font-family: PlotNotoLabel, sans-serif; }
-    #font-picker [data-font="yu"] { font-family: PlotYuLabel, "Yu Gothic", sans-serif; }
-    #font-picker [data-font="hira"] { font-family: PlotHiraLabel, "Hiragino Sans", sans-serif; }
+/*local*/    #font-picker [data-font="yu"] { font-family: PlotYuLabel, "Yu Gothic", sans-serif; }
+/*/local*/    #font-picker [data-font="hira"] { font-family: PlotHiraLabel, "Hiragino Sans", sans-serif; }
     #font-picker [data-font] { font-weight: 400; font-synthesis: none; }
     #font-picker > label { display: block; font-size: 13px; margin-bottom: 5px; }
     #font-picker button { text-align: left; overflow-wrap: anywhere; }
@@ -249,8 +249,8 @@
       .compact { display: flex !important; justify-content: center; align-items: center; }
       .close { width: 100%; margin-top: 14px; }
       dialog { margin: auto auto 0; border-radius: 4px 4px 0 0; }
-      dialog:has(#library) { margin: 0 auto; height: 100svh; max-height: 100svh; border-radius: 0; }
-      #panel[open]:has(#library) { display: flex; flex-direction: column; }
+/*local*/      dialog:has(#library) { margin: 0 auto; height: 100svh; max-height: 100svh; border-radius: 0; }
+/*/local*/      #panel[open]:has(#library) { display: flex; flex-direction: column; }
       #panel:has(#library) #panel-body, #panel #library { display: flex; flex-direction: column; min-height: 0; }
       #panel #library > :not(#catalog), #panel > .close { flex-shrink: 0; }
       footer { padding: 3px 14px; }
@@ -276,27 +276,28 @@
       .detail figure.multiple { width: min(100%,680px); }
       figcaption { margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }
       .mobile-actions {
-        display: grid !important; grid-template-columns: 1fr 1.25fr 1fr; gap: 6px;
+        display: grid !important; grid-template-columns: 1fr 1.25fr 1fr; gap: 0;
         position: sticky; bottom: 0; z-index: 1;
-        width: min(100%,560px); margin-inline: auto;
-        padding-block: 8px max(8px, env(safe-area-inset-bottom)); background: var(--surface);
+        margin-inline: min(-14px, -1 * env(safe-area-inset-left)) min(-14px, -1 * env(safe-area-inset-right));
       }
-      .mobile-actions button { min-width: 0; padding-inline: 3px; font-size: 14px; }
+      .mobile-actions button {
+        min-width: 0; min-height: 48px; padding-inline: 3px; font-size: 14px;
+        border: 0; border-block: 1px solid var(--line); border-radius: 0;
+      }
+      .mobile-actions button + button, .sheet-bar button + button { border-left: 1px solid var(--line); }
+      .mobile-actions button:focus-visible, .sheet-bar button:focus-visible { outline-offset: -3px; }
+      #credits-open { border-top: 0; }
       .detail:has(#preview circle) [data-open="save"] { background: var(--accent); color: white; border-color: var(--accent); }
       footer { padding: 0 max(14px, calc((100% - 560px)/2)) max(4px,env(safe-area-inset-bottom)); }
       body:has(dialog[open]) { overflow: hidden; }
       #panel {
-        width: min(100%, 540px); max-width: 100%; max-height: 90dvh; padding: 0;
-        border-width: 1px 0 0; overflow: hidden;
+        width: min(100%, 540px); max-width: 100%; height: 90svh; height: 90dvh; max-height: none;
+        padding: 0; border: 0; overflow: hidden;
       }
       #panel[open] { display: flex; flex-direction: column; }
-      #panel:has(#library) { height: 100dvh; max-height: 100dvh; border: 0; }
-      .sheet-bar {
-        display: flex; align-items: center; gap: 4px; flex: none; background: var(--surface);
-        padding: 4px 8px 0; border-bottom: 1px solid var(--line);
-      }
-      #panel:has(#library) .sheet-bar { padding-top: max(6px, env(safe-area-inset-top)); }
-      .sheet-bar button { flex: 1; padding: 6px 2px; border: 0; border-radius: 0; background: transparent;
+      .sheet-bar { display: flex; flex: none; background: var(--surface); }
+      .sheet-bar button { flex: 1; min-height: 48px; padding: 6px 2px; border: 0;
+        border-bottom: 1px solid var(--line); border-radius: 0; background: transparent;
         font-size: 13px; color: var(--muted); }
       .sheet-bar [data-sheet="inspector"] { flex: 1.35; }
       .sheet-bar [aria-pressed="true"] { color: var(--ink); background: white; font-weight: 640;
@@ -327,13 +328,13 @@
         grid-template-rows: auto auto auto 1fr; gap: 6px 16px; align-items: center;
       }
       .detail > figure { grid-area: 1 / 1 / 5 / 2; width: 100%; padding: 0; }
-      .detail .mobile-actions { align-self: end; position: static; }
+      .detail .mobile-actions { align-self: end; position: static; margin-left: 0; }
       .detail:has(figure.multiple) {
         grid-template-columns: min(55vw, calc(100vw - 312px), calc(134dvh - 138px)) minmax(0, 1fr);
       }
       .detail > .mobile-actions { grid-row: 4; grid-column: 2; }
       .detail > .heading { grid-column: 2; }
-      #panel { max-height: 96dvh; }
+      #panel { height: 96svh; height: 96dvh; }
       #panel #library { flex: 1 0 auto; }
       #panel #catalog { min-height: 160px; }
     }
@@ -464,7 +465,7 @@
         <p>制作　<strong>DelacrowLab</strong></p>
         <p>教育漢字の学年は文部科学省の<a href="https://www.mext.go.jp/content/20230120-mxt_kyoiku02-100002604_01.pdf#page=44" target="_blank" rel="noopener noreferrer">学年別漢字配当表</a>に従っています。</p>
         <p>常用漢字2,136字、<a href="https://www.jpo.go.jp/system/process/shutugan/pcinfo/make/document/doc_rules/100121338.pdf" target="_blank" rel="noopener noreferrer">JIS第1水準・第2水準</a>をそれぞれ2,965字・3,390字、ひらがな88字、カタカナ93字を収録。重複を除いて計6,540字です。JISの各水準の一覧は区点順です。教育漢字以外の1,110字は文化庁の<a href="https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/joyokanjihyo_sakuin/" target="_blank" rel="noopener noreferrer">常用漢字表の代表音訓索引</a>順です。濁音・半濁音、小書き、旧仮名、繰り返し記号を含みます。</p>
-        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。<!--local-->游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。<!--/local--><!--web-->游ゴシック Regularとヒラギノ角ゴ ProN W3は端末の書体を使用します。選んだファイルは送信せず、このページを開いている間だけ利用します。追加書体のSVGでは文字を画像として埋め込み、点を編集できる円として保存します。<!--/web--></p>
+        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。<!--local-->游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。<!--/local--><!--web-->ヒラギノ角ゴ ProN W3は端末の書体を使用します。選んだファイルは送信せず、このページを開いている間だけ利用します。ヒラギノ角ゴのSVGでは文字を画像として埋め込み、点を編集できる円として保存します。<!--/web--></p>
   </dialog>
 <!--web-->  __DEVICE_TABLES__
 <!--/web-->  <script type="application/json" id="glyph-data">__GLYPH_DATA__</script>
@@ -529,8 +530,8 @@
     let activeCharacter = '';
     let activeLetters = [];
     let composing = false;
-    const fontNames = {noto: 'Noto Sans JP Regular', yu: '游ゴシック Regular', hira: 'ヒラギノ角ゴ ProN W3'};
-    const plots = {yu: new Map(), hira: new Map()};
+    const fontNames = {noto: 'Noto Sans JP Regular', /*local*/yu: '游ゴシック Regular', /*/local*/hira: 'ヒラギノ角ゴ ProN W3'};
+    const plots = {/*local*/yu: new Map(), /*/local*/hira: new Map()};
 /*local*/    const pendingPlots = new Map();
 /*/local*/    let plotFont = 'noto';
     let revision = 0;

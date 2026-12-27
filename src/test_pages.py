@@ -22,17 +22,21 @@ class PagesBuildTest(unittest.TestCase):
                              ['/*', '  X-Robots-Tag: noindex, nofollow'])
             page = (out/'index.html').read_text(encoding='utf-8')
             self.assertIn('<meta name="robots" content="noindex, nofollow">', page)
-            for token in ('id="font-picker"', '游ゴシック Regular', 'ヒラギノ角ゴ ProN W3',
+            for token in ('id="font-picker"', 'Noto Sans JP Regular', 'ヒラギノ角ゴ ProN W3',
                           'type="file"', "connect-src 'none'"):
                 self.assertTrue(token in page, token)
             for token in ('font-plots/', 'registerFontPlot', 'data:font/', 'data:application/font',
+                          '游ゴシック', 'Yu Gothic', 'YuGothic', 'device-yu',
                           'base64,d09G', 'base64,dHRj', '/*web*/', '__DEVICE_'):
                 self.assertFalse(token in page, token)
             data = json.loads(page.split('id="glyph-data">')[1].split('</script>')[0])
             self.assertEqual(data['font']['family'], 'Noto Sans JP')
             self.assertEqual(len(data['glyphs']), 6540)
             for key in ('yu', 'hira'):
-                table = json.loads(page.split(f'id="device-{key}">')[1].split('</script>')[0])
+                table = json.loads((ROOT/'sources'/f'device-{key}.json').read_text(encoding='utf-8'))
+                if key == 'hira':
+                    published = json.loads(page.split('id="device-hira">')[1].split('</script>')[0])
+                    self.assertTrue(table == published, 'Published Hiragino table differs from source')
                 self.assertEqual(set(table), set(data['glyphs']))
                 for ch, record in table.items():
                     dx, dy, radius, area, strokes = record
@@ -52,6 +56,8 @@ class PagesBuildTest(unittest.TestCase):
             subprocess.run([sys.executable, str(ROOT/'src/build.py'), '--output', str(out)], check=True)
             html = out.read_text(encoding='utf-8')
             self.assertTrue('window.registerFontPlot' in html and 'font-plots/' in html)
+            for face in ('游ゴシック Regular', 'ヒラギノ角ゴ ProN W3'):
+                self.assertTrue(face in html, face)
             self.assertFalse('id="device-yu"' in html or '/*web*/' in html or '__DEVICE_' in html)
 
     def test_unrelated_files_are_not_published(self):

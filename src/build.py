@@ -25,7 +25,7 @@ def select_fonts(template, public, glyphs):
                               r'\1' if keep else '', template, flags=re.S)
     if public:
         scripts = []
-        for key in ('yu', 'hira'):
+        for key in ('hira',):
             rows = json.loads((HERE.parent/'sources'/f'device-{key}.json').read_text(encoding='utf-8'))
             validate_table(rows, glyphs)
             payload = json.dumps(rows, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')

@@ -25,6 +25,21 @@ async function test() {
     const el = selector => page.locator(selector);
     const input = el('#character');
     const dots = el('#preview circle');
+    const panelGeometry = () => page.evaluate(() =>
+      ['#panel', '.sheet-bar', '.sheet-bar [data-close]'].map(selector => {
+        const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
+        return [x, y, width, height];
+      }));
+    const checkButtons = async selector => {
+      const gaps = await el(selector).evaluate(bar => {
+        const area = bar.getBoundingClientRect();
+        const buttons = [...bar.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+        return [buttons[0].left - area.left, area.right - buttons.at(-1).right,
+          ...buttons.flatMap((b, i) => [b.top - area.top, area.bottom - b.bottom,
+            i ? b.left - buttons[i - 1].right : 0, Math.max(0, 44 - b.height)])];
+      });
+      assert(gaps.every(gap => Math.abs(gap) < 1), selector + ' has gaps: ' + gaps);
+    };
     const close = async () => {
       await el('#panel [data-close]').click();
       await el('#panel').waitFor({state: 'hidden'});
@@ -47,12 +62,23 @@ async function test() {
       }
       await save.click();
       assert(await el('#export-png').isEnabled());
+      const initial = await panelGeometry();
+      for (const tab of ['library', 'inspector', 'save']) {
+        await el('[data-sheet=' + tab + ']').click();
+        assert.deepEqual(await panelGeometry(), initial, 'Panel moved at ' + width + ' on ' + tab);
+      }
+      await checkButtons('.sheet-bar');
       await close();
+      await checkButtons('.mobile-actions');
     }
     await el('[data-open=inspector]').click();
+    const beforeError = await panelGeometry();
     await el('#plot-font').click();
-    await el('#font-options [data-font=yu]').click();
+    assert.deepEqual(await el('#font-options button').allTextContents(),
+                     ['Noto Sans JP Regular', 'ヒラギノ角ゴ ProN W3']);
+    await el('#font-options [data-font=hira]').click();
     await el('#choose-file').waitFor();
+    assert.deepEqual(await panelGeometry(), beforeError);
     assert.equal(await dots.count(), 0);
     assert(await el('#export').isDisabled());
     await el('#plot-font').click();

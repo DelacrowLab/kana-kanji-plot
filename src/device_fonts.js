@@ -1,7 +1,6 @@
-    // Pages only. The two installed faces are rasterized here, never fetched or uploaded.
+    // Pages only. The installed face is rasterized here, never fetched or uploaded.
     const device = (() => {
       const names = {
-        yu: ['YuGothic-Regular', 'Yu Gothic Regular', '游ゴシック Regular'],
         hira: ['HiraKakuProN-W3', 'Hiragino Kaku Gothic ProN W3', 'ヒラギノ角ゴ ProN W3']
       };
       const faces = new Map(), tables = new Map();
@@ -25,8 +24,8 @@
           tables.set(key, JSON.parse(document.getElementById('device-' + key).textContent));
         }
         const [dx, dy, radius, area, strokes] = tables.get(key)[ch];
-        // 166-unit em centered in the 240-unit cell, using each face's ascent.
-        const baseline = 37 + 166 * (key === 'yu' ? 1802 / 2048 : 0.88);
+        // 166-unit em centered in the 240-unit cell, using Hiragino's ascent.
+        const baseline = 37 + 166 * 0.88;
         context.clearRect(0, 0, 240, 240);
         context.font = '166px ' + family;
         context.fillText(ch, 37 - dx, baseline - dy);
