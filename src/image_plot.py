@@ -5,6 +5,7 @@ from fontTools.svgLib.path import parse_path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+from scipy.optimize import linear_sum_assignment
 
 from catalog_data import HERE, bundled, load_catalog
 from geometry import FRAME, SamplingPen
@@ -16,34 +17,47 @@ def _catalog():
     return load_catalog(HERE / 'combined.json')
 
 
-def _gray(image):
-    paper = Image.new('RGBA', image.size, 'white')
-    paper.alpha_composite(image.convert('RGBA'))
-    return np.asarray(paper.convert('L'))
+def _coverage(image):
+    """Estimate ink coverage relative to a predominantly uniform border.
 
-
-def glyph_alpha(image, opacity):
-    """Retain antialiasing when recoloring dark text on a light background."""
-    gray = _gray(image).astype(float)
-    ink = ink_mask(image)
-    paper, black = np.median(gray[~ink]), np.median(gray[ink])
-    strength = np.clip((paper-gray) / max(1, paper-black), 0, 1)
-    # Ignore pale texture far from any stroke.
-    strength[~ndi.binary_dilation(ink)] = 0
-    return np.rint(strength * (255*opacity/100)).astype('uint8')
-
-
-def ink_mask(image):
-    gray = _gray(image)
-    hist = np.bincount(gray.ravel(), minlength=256)
+    Premultiplication makes transparent pixels independent of hidden RGB.
+    The largest channel difference (including alpha) works for either
+    polarity and for foreground and paper of equal luminance.
+    """
+    pixels = np.asarray(image.convert('RGBA').convert('RGBa'))
+    border = np.concatenate((pixels[0], pixels[-1], pixels[:, 0], pixels[:, -1]))
+    paper = np.rint(np.median(border, axis=0)).astype(np.int16)
+    delta = np.zeros(pixels.shape[:2], np.uint8)
+    for channel, base in enumerate(paper):
+        np.maximum(delta, np.abs(pixels[..., channel].astype(np.int16)-base),
+                   out=delta, casting='unsafe')
+    hist = np.bincount(delta.ravel(), minlength=256)
     count = np.cumsum(hist, dtype=float)
     sums = np.cumsum(hist * np.arange(256), dtype=float)
     valid = count * (count[-1] - count)
     if not valid.any():
         raise ValueError('文字と背景を分離できません')
-    # Otsu threshold, including the darker intensity on a two-tone image.
+    # Estimate full ink from the upper tail of the foreground, so thin
+    # antialiased strokes are not mistaken for a solid color.
     score = (sums * count[-1] - sums[-1] * count)**2 / np.maximum(valid, 1)
-    return gray <= score.argmax()
+    level = score.argmax()
+    edge = np.max(np.abs(border.astype(np.int16)-paper), axis=1)
+    noise = np.percentile(edge, 60)
+    peak = np.searchsorted(count, count[-1] - .03*(count[-1]-count[level]))
+    if peak < max(16, 3*noise):
+        raise ValueError('文字と背景を分離できません')
+    lut = np.clip((np.arange(256)-noise)/(peak-noise), 0, 1)
+    return np.rint(lut*255).astype(np.uint8)[delta]
+
+
+def glyph_alpha(image, opacity):
+    strength = _coverage(image)
+    strength[~ndi.binary_dilation(strength >= 128)] = 0
+    return np.rint(strength * (opacity/100)).astype('uint8')
+
+
+def ink_mask(image):
+    return _coverage(image) >= 128
 
 
 def _runs(projection):
@@ -93,8 +107,31 @@ def _similarity(ref, mask):
     return .5*(recall + precision) if min(recall, precision) > .6 else 0.
 
 
+def _components(band, length):
+    """When projections overlap, cut between whole connected components.
+
+    Sort by horizontal center. Only allow small overhangs, never cuts through
+    a connected stroke or between vertically stacked parts of the same glyph.
+    """
+    labels, count = ndi.label(band, np.ones((3, 3)))
+    if not length <= count <= 12*length:
+        return None
+    spans = np.array([(x.start, x.stop) for _, x in ndi.find_objects(labels)])
+    order = np.argsort(spans.sum(axis=1), kind='stable')
+    left, right = spans[order].T
+    lo = np.minimum.accumulate(left[::-1])[::-1]
+    hi = np.maximum.accumulate(right)
+    cuts = np.flatnonzero(hi[:-1] - lo[1:] <= .15 * len(band)) + 1
+    if len(cuts) < length-1:
+        return None
+    groups = np.zeros(count+1, dtype=np.int32)
+    groups[order+1] = np.searchsorted(cuts, np.arange(count), side='right') + 1
+    cols = np.column_stack((lo[np.r_[0, cuts]], hi[np.r_[cuts, count]-1]))
+    return cols, groups[labels]
+
+
 def _split(mask, lines):
-    """Split only on empty rows/columns. A glyph may span several ink runs."""
+    """Prefer empty rows/columns. A glyph may span several ink runs."""
     rows = _runs(mask.any(axis=1))
     if len(rows) < len(lines) or len(rows) > 12 * len(lines):
         raise ValueError('画像と指定文字列の行を対応付けられません')
@@ -102,8 +139,18 @@ def _split(mask, lines):
     def fit_line(top, bottom, line):
         band = mask[top:bottom]
         cols = _runs(band.any(axis=0))
-        if not len(line) <= len(cols) <= 12*len(line):
+        if len(cols) > 12*len(line):
             return None
+        if len(cols) >= len(line):
+            result = partition(top, band, line, cols, None)
+            if result is not None or len(line) == 1:
+                return result
+        fallback = _components(band, len(line))
+        if fallback is not None:
+            return partition(top, band, line, *fallback)
+        return None
+
+    def partition(top, band, line, cols, groups):
         # Keep the best partition ending at each gap. Empty columns can also
         # occur inside e.g. 川, so simply taking the largest gaps is unsafe.
         best = {0: (0., [])}
@@ -115,19 +162,33 @@ def _split(mask, lines):
                 for end in range(start+1, limit+1):
                     x, u = cols[start, 0], cols[end-1, 1]
                     local = band[:, x:u]
-                    _, y, _, v = _crop(local)
+                    if groups is not None:
+                        ids = groups[:, x:u]
+                        local = (ids > start) & (ids <= end)
+                    left, y, right, v = _crop(local)
+                    if left or right != u-x:
+                        local = local[:, left:right]
+                        x, u = x+left, x+right
                     if min(u-x, v-y) < 3:
                         continue
                     stretch = (u-x)*extent[1]/((v-y)*extent[0])
                     if min(extent) >= 40 and not .55 <= stretch <= 1.8:
                         continue
                     score = _similarity(ref, local[y:v])
+                    # Some kana connect differently across fonts. A failed
+                    # Noto match should not discard a strong local match.
                     if score < .79:
-                        continue
+                        for face in ('yu', 'hira'):
+                            item = _reference(char, face)
+                            if item is not None:
+                                score = max(score, _similarity(item[0], local[y:v]))
+                        if score < .79:
+                            continue
                     box = (int(x), y+top, int(u), v+top)
                     total = cost + 1 - score
                     if end not in choices or total < choices[end][0]:
-                        choices[end] = total, boxes + [(char, box, score)]
+                        owned = local[y:v] if groups is not None else None
+                        choices[end] = total, boxes + [(char, box, owned)]
             best = choices
         return best.get(len(cols))
 
@@ -177,9 +238,9 @@ def _axis_centers(mask):
     rows = []
     for y, line in enumerate(mask):
         for lo, hi in _runs(line):
-            if 4 <= hi-lo <= 31:
-                rows.append((.5*(lo+hi), y+.5))
-    return np.asarray(rows).reshape(-1, 2)
+            if 4 <= hi-lo <= 56:
+                rows.append((.5*(lo+hi), y+.5, hi-lo))
+    return np.asarray(rows).reshape(-1, 3)
 
 
 def _align(mask, points, directions, radius, relative, joint):
@@ -194,7 +255,7 @@ def _align(mask, points, directions, radius, relative, joint):
             if abs(d[k]) > .5:
                 continue
             near = samples[(np.abs(samples[:, 1]-p[1-k]) <= 20)
-                           & (np.abs(samples[:, 0]-p[k]) <= 5)]
+                           & (np.abs(samples[:, 0]-p[k]) <= np.maximum(5, samples[:, 2]*.18))]
             if len(near) >= 4:
                 x = np.median(near[:, 0])
                 if (np.abs(near[:, 0]-x) <= .8).sum() >= max(4, .6*len(near)):
@@ -210,7 +271,9 @@ def _align(mask, points, directions, radius, relative, joint):
             continue
         q = p - np.arange(0, 5.1, .25)[:, None]*d
         allowed = clearance(q) >= radius+.75
-        if allowed[0]:
+        # A cap in the reference may be a join in this font. If ink
+        # continues beyond our search, do not push blindly into the join.
+        if allowed[0] and (not allowed[-1] or clearance((q[-1]-d*(radius+1))[None])[0] < 1):
             p[:] = q[np.cumprod(allowed).sum()-1]
     # Preserve a common corner in the output even if adjacent source
     # measurements differ by a fraction of a reference dot.
@@ -231,77 +294,205 @@ def _field(mask):
     return room, np.stack((field, 4*gx, 4*gy), axis=-1)
 
 
+def _weight_match(ref, mask):
+    """Adjust weight in a padded image, then refit the ink box.
+
+    Dilation alone moves a heavy face's outer edges outside the target box.
+    Carry the same change of coordinate system through to the endpoints.
+    """
+    size = np.array(ref.shape[::-1])
+    # Very short or narrow ink boxes are already stretched to full width.
+    if min(size) < 36:
+        return ref, np.zeros(2), size
+    pad = 10
+    src = np.pad(ref, pad)
+    field = ndi.distance_transform_edt(src) - ndi.distance_transform_edt(~src)
+    count = int(mask.sum())
+    if not count:
+        raise ValueError('画を識別できません')
+    level = np.clip(np.partition(field.ravel(), -count)[-count], -8, 4)
+    if abs(level) <= 1:
+        return ref, np.zeros(2), size
+    weighted = field >= level
+    x, y, u, v = _crop(weighted)
+    if min(u-x, v-y) < min(size)*.85:
+        return ref, np.zeros(2), size
+    return (_resize(weighted[y:v, x:u], ref.shape), np.array([pad-x, pad-y]),
+            np.array([u-x, v-y]))
+
+
+def _islands(ref, mask, points):
+    """Map disconnected short strokes one-to-one, e.g. two voicing marks."""
+    def parts(bitmap):
+        labels, count = ndi.label(bitmap, np.ones((3, 3)))
+        if count < 2 or count > 48:
+            return None
+        boxes = np.array([[x.start, y.start, x.stop, y.stop]
+                          for y, x in ndi.find_objects(labels)])
+        return labels, (boxes[:, 2:]+boxes[:, :2])/2, boxes[:, 2:]-boxes[:, :2]
+
+    source, target = parts(ref), parts(mask)
+    if source is None or target is None:
+        return {}
+    labels, src, sizes = source
+    actual, dst, extents = target
+    distance = np.linalg.norm(src[:, None]-dst, axis=2)
+    change = np.linalg.norm(sizes[:, None]-extents, axis=2)
+    assigned = labels[tuple(points.astype(int).T[::-1])] - 1
+    anchors = {}
+    for i, j in zip(*linear_sum_assignment(distance + .5*change)):
+        if distance[i, j] > 36 or change[i, j] > 32 or max(sizes[i]) > 95:
+            continue
+        # A voicing mark can merge into a longer stroke in bold faces.
+        # Such a component cannot anchor that stroke on its own.
+        if not .72 <= max(extents[j])/max(sizes[i]) <= 1.32:
+            continue
+        pair = np.flatnonzero(assigned == i)
+        if len(pair) != 2 or pair[0]//2 != pair[1]//2:
+            continue
+        for index in pair:
+            # Fit each end to the corresponding part's box, even if the
+            # font changed the angle or spacing of its voicing marks.
+            center = dst[j] + (points[index]-src[i])*extents[j]/sizes[i]
+            anchors[index] = center, actual, j+1
+    return anchors
+
+
 def _register(ref, mask, points, radius):
-    pad = 28
-    source = np.pad(ref, pad)
-    target = np.pad(mask, pad)
-    room, features = _field(target)
-    # Thicken/thin the reference for matching only. Never change the PNG.
-    distances = ndi.distance_transform_edt(source) - ndi.distance_transform_edt(~source)
-    count = int(target.sum())
-    shift = np.partition(distances.ravel(), -count)[-count]
-    match = distances >= np.clip(shift, -5, 5)
-    _, model = _field(match)
-    dy, dx = np.mgrid[-16:17:2, -16:17:2]
+    pad = 36
+    match, shift, extent = _weight_match(ref, mask)
+    # Correct the template before comparing neighborhoods. The offset
+    # caused by extra weight is largest near the outermost strokes.
+    scale = np.array(mask.shape[::-1])/extent
+    centers = (points+shift)*scale + pad
+    room, features = _field(np.pad(mask, pad))
+    _, model = _field(np.pad(match, pad))
+    dy, dx = np.mgrid[-15:16:3, -15:16:3]
     weight = np.exp(-(dx**2+dy**2)/210.)[..., None]
-    usable = ndi.maximum_filter(room, size=21)[tuple((points + pad).astype(int).T[::-1])]
-    radius = min(radius, usable.min() - .75)
-    if radius < 1:
-        raise ValueError('指定した画の近くに十分な線幅がありません')
-    result = []
-    for x, y in points + pad:
+    weight = (weight/weight.sum()).astype(np.float32)
+    model, features = model.astype(np.float32), features.astype(np.float32)
+    anchors = _islands(ref, mask, points)
+    candidates = []
+    for index, (x, y) in enumerate(centers):
         i, j = int(x), int(y)
-        # A bounded search and displacement penalty keep a matched corner
-        # from jumping to the next line or side of a junction.
-        ys, xs = np.mgrid[j-10:j+11, i-10:i+11]
-        keep = room[ys, xs] >= radius + .75
+        if index in anchors:
+            center, labels, component = anchors[index]
+            x, y = centers[index] = center + pad
+        cx, cy = int(x), int(y)
+        ys, xs = np.mgrid[cy-15:cy+16, cx-15:cx+16]
+        # Score shape before deciding the common radius: a thin stroke
+        # must compete even when a thicker neighboring stroke is available.
+        keep = room[ys, xs] >= 1.5
+        if index in anchors:
+            rows, cols = ys[keep]-pad, xs[keep]-pad
+            keep[keep] = labels[rows, cols] == component
         xs, ys = xs[keep], ys[keep]
         if not len(xs):
             raise ValueError('画の近くに点を置く幅がありません')
         patch = features[ys[:, None, None]+dy, xs[:, None, None]+dx]
         delta = patch - model[j+dy, i+dx]
-        cost = (weight*delta**2).sum(axis=(1, 2, 3))/weight.sum()
-        cost += .065*((xs+.5-x)**2 + (ys+.5-y)**2)
-        cost -= .12*np.minimum(room[ys, xs], 10)
-        best = cost.argmin()
-        result.append([xs[best]+.5, ys[best]+.5])
-    return np.array(result) - pad, radius
+        cost = (weight*delta**2).sum(axis=(1, 2, 3))
+        penalty = .45 if index in anchors else .055
+        cost += penalty*((xs+.5-x)**2 + (ys+.5-y)**2)
+        cost += 2*np.maximum(0, radius+.65-room[ys, xs])**2
+        positions = np.column_stack((xs+.5, ys+.5))
+        candidates.append((positions, cost))
+
+    # A nearby group of strokes usually moves together. Estimate translation
+    # without the point being scored, limiting the influence of outliers.
+    offsets = np.array([q[c.argmin()] for q, c in candidates]) - centers
+    distances = np.linalg.norm(centers[:, None] - centers, axis=2)
+    weights = np.exp(-.5*(distances/42)**2)
+    np.fill_diagonal(weights, 0)
+    predicted = centers + weights @ np.clip(offsets, -8, 8) / (weights.sum(axis=1, keepdims=True)+.5)
+    result = []
+    for (q, cost), p in zip(candidates, predicted):
+        cost += .07*np.minimum(((q-p)**2).sum(axis=1), 100)
+        result.append(q[cost.argmin()])
+    return np.array(result) - pad
 
 
 def _choose(char, ink):
-    # Only use an optional local font when it closely matches actual ink.
-    # The input does not contain a font name and no font file is required.
-    actual = _resize(ink, (160, 160))
-    face, best = 'noto', 0.
+    # A high fixed overlap threshold discards the right reference for
+    # thin text, hinting or a small change in the shape of the strokes.
+    actual = _resize(ink, (128, 128))
+    distance = ndi.distance_transform_edt(~actual)
+    choice, best = None, -1.
     for key in ('noto', 'yu', 'hira'):
         item = _reference(char, key)
         if item is None:
             continue
+        similarity = _similarity(item[0], ink)
+        if similarity < .79:
+            continue
         template = _resize(item[0], actual.shape)
         overlap = (actual & template).sum() / max(1, (actual | template).sum())
-        if key == 'noto' or (overlap >= .85 and overlap > best + .025):
-            face, best = key, overlap
-    return face
+        expected = (item[1]*actual.shape[::-1]).astype(int)
+        misses = distance[tuple(expected.T[::-1])]
+        score = similarity + .3*overlap - .008*max(0, misses.max()-4)
+        if choice is None or (overlap >= .46 and score > best + .01):
+            choice, best = (key, similarity), score
+    if choice is None:
+        raise ValueError('輪郭が一致する見本がありません')
+    return choice
 
 
-def _fit(char, ink, face):
+def _refine_native(ink, points, radius):
+    """Keep a subpixel center clear of native pixel corners, on its own stroke."""
+    result = points.copy()
+    # Work only inside a small, connected neighborhood. A shift cannot
+    # cross a blank pixel to a second stroke.
+    for i, p in enumerate(points):
+        if _clearance(ink, [p]) >= radius+.01:
+            continue
+        step = min(.99, max(.55, radius*.5))
+        grid = np.linspace(-step, step, 7)
+        yy, xx = np.meshgrid(grid, grid)
+        delta = np.column_stack((xx.ravel(), yy.ravel()))
+        delta = delta[np.linalg.norm(delta, axis=1) <= step+.001]
+        q = p+delta
+        clear = np.array([_clearance(ink, [pos]) for pos in q])
+        distance = np.linalg.norm(delta, axis=1)
+        cost = np.minimum(clear, radius+.03) - .22*distance
+        result[i] = q[cost.argmax()]
+    return result
+
+
+def _fit(char, ink, face, strength=None):
     model, relative, em, r = _reference(char, face)
     h, w = ink.shape
     scale = 192 / max(w, h)
     shape = (max(3, round(h*scale)), max(3, round(w*scale)))
-    mask = _resize(ink, shape)
+    # Preserve antialiasing until after resizing the native bitmap.
+    if strength is None:
+        strength = ink.astype(np.uint8)*255
+    mask = np.asarray(Image.fromarray(strength).resize(
+        shape[::-1], Image.Resampling.BILINEAR)) >= 128
     ref = _resize(model, shape)
-    radius = r * min(np.array([w, h])/em)
-    minimum_radius = max(.75, radius*.50)
-    points, fitted_radius = _register(ref, mask, relative * shape[::-1], radius * scale)
-    radius = min(radius, fitted_radius/scale)
+    radius = max(.55, r * min(np.array([w, h])/em))
+    minimum_radius = max(.45, radius*.50)
+    points = _register(ref, mask, relative * shape[::-1], radius * scale)
     directions, joint = _ends(model, relative, r)
-    points = _align(mask, points, directions, fitted_radius, relative, joint)
-    points *= np.array([w, h])/shape[::-1]
-    # Keep one radius throughout a glyph. Constrain it by distinct nearby
-    # ends, never by a shared joint. Do not shrink away a bad registration.
+    aligned = _align(mask, points.copy(), directions, radius * scale, relative, joint)
+    # Local snapping must not collapse separate starts onto a shared axis.
+    # Revert both ends of a conflict to the unaligned patch estimates.
     i, j = np.triu_indices(len(points), 1)
     apart = np.linalg.norm((relative[i] - relative[j]) * em, axis=1)
+    before = np.linalg.norm(points[i]-points[j], axis=1)
+    after = np.linalg.norm(aligned[i]-aligned[j], axis=1)
+    collapsed = (apart > r) & (after < .8*before)
+    restore = np.union1d(i[collapsed], j[collapsed])
+    aligned[restore] = points[restore]
+    aligned *= np.array([w, h])/shape[::-1]
+    points = _refine_native(ink, aligned, radius)
+    # Pixel-corner corrections can squeeze the two ends of a tiny stroke.
+    native_gap = np.linalg.norm(aligned[i]-aligned[j], axis=1)
+    squeezed = ((apart > r) & (native_gap >= radius)
+                & (np.linalg.norm(points[i]-points[j], axis=1) < radius))
+    restore = np.union1d(i[squeezed], j[squeezed])
+    points[restore] = aligned[restore]
+    # Keep one radius throughout a glyph. Constrain it by distinct nearby
+    # ends, never by a shared joint. Do not shrink away a bad registration.
     gap = np.linalg.norm(points[i] - points[j], axis=1)
     if np.any((apart > r) & (gap < radius)):
         raise ValueError('異なる端点が重なっています')
@@ -341,16 +532,18 @@ def map_text(image, text):
     missing = ''.join(dict.fromkeys(c for c in ''.join(lines) if c not in catalog['glyphs']))
     if missing:
         raise ValueError(f'画像照合用の字形がありません: {missing}')
-    mask = ink_mask(image)
+    coverage = _coverage(image)
+    mask = coverage >= 128
     chars = []
-    for char, box, score in _split(mask, lines):
+    for char, box, owned in _split(mask, lines):
         x, y, u, v = box
         try:
-            crop = mask[y:v, x:u]
-            face = _choose(char, crop)
-            if face != 'noto':
-                score = _similarity(_reference(char, face)[0], crop)
-            xy, radius = _fit(char, crop, face)
+            crop = mask[y:v, x:u] if owned is None else owned
+            strength = coverage[y:v, x:u]
+            if owned is not None:
+                strength = np.where(ndi.binary_dilation(crop), strength, 0)
+            face, score = _choose(char, crop)
+            xy, radius = _fit(char, crop, face, strength)
         except ValueError as exc:
             raise ValueError(f'「{char}」の照合に失敗しました: {exc}') from exc
         strokes = np.round((xy + [x, y]).reshape(-1, 4), 3)

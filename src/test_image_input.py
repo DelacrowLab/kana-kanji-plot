@@ -170,3 +170,106 @@ class RasterTests(unittest.TestCase):
                 self.assertTrue(x < a[0] < b[0] < (x+u)/2)
                 self.assertTrue(y < a[1] < b[1] < y + (v-y)/3)
                 self.assertGreater(np.linalg.norm(a-b), 2*glyph['radius'])
+
+    def test_contrast_not_luminance(self):
+        # Red and green have nearly identical L values in Pillow.
+        with Image.open(self.source) as original:
+            ink = np.asarray(original)[:, :, 0] == 0
+        reference = json.loads(self.invoke('normal.json').read_text())['characters']
+        for paper, color in [('#132538', 'white'), ('#00ff0010', '#ffffffff'),
+                             ('#00000000', 'white'), ('#ff0000', '#008200')]:
+            with self.subTest(paper=paper, color=color):
+                image = Image.new('RGBA', (269, 260), paper)
+                image.paste(color, mask=Image.fromarray(ink))
+                image.save(self.source)
+                result = json.loads(self.invoke('color.json').read_text())['characters']
+                self.assertEqual(result, reference)
+                path = self.invoke('mask.png', '--background', 'transparent',
+                                   '--glyph-opacity', '100', '--dots', 'none')
+                with Image.open(path) as layer:
+                    np.testing.assert_array_equal(np.asarray(layer)[:, :, 3], ink * 255)
+
+    def test_faint_background_variation_is_not_text(self):
+        image = Image.new('RGB', (120, 60), '#eeeeee')
+        ImageDraw.Draw(image).rectangle((10, 20, 110, 34), fill='#ebebeb')
+        image.save(self.source)
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.invoke('invalid.png', text='一')
+        self.assertFalse((self.folder / 'invalid.png').exists())
+
+    def test_small_glyphs_keep_each_bar(self):
+        from image_plot import map_text
+        for w in (22, 30):
+            image = Image.new('RGB', (2*w, 40), 'white')
+            draw = ImageDraw.Draw(image)
+            for x in (1, w+1):
+                draw.rectangle((x+2, 5, x+w-5, 7), fill='black')
+                draw.rectangle((x, 20, x+w-3, 22), fill='black')
+            for g in map_text(image, '二二')['characters']:
+                self.assertGreaterEqual(g['radius'], .5)
+                for (x, y, u, v), center in zip(g['strokes'], (6.5, 21.5)):
+                    self.assertAlmostEqual(y, center, delta=.6)
+                    self.assertAlmostEqual(v, center, delta=.6)
+                    self.assertGreater(u-x, w*.5)
+
+    def test_interleaved_columns_with_separate_ink(self):
+        # Projections overlap by 3px. No stroke crosses the other glyph.
+        image = Image.new('RGB', (176, 140), 'white')
+        draw = ImageDraw.Draw(image)
+        for x, y in [(6, 8), (86, 28)]:
+            draw.rectangle((x+9, y, x+73, y+10), fill='black')
+            draw.rectangle((x, y+65, x+82, y+75), fill='black')
+        image.save(self.source)
+        a, b = json.loads(self.invoke('narrow.json', text='二二').read_text())['characters']
+        self.assertEqual(a['box'], [6, 8, 89, 84])
+        self.assertEqual(b['box'], [86, 28, 169, 104])
+        for glyph, top in [(a, 8), (b, 28)]:
+            for stroke, offset in zip(glyph['strokes'], [0, 65]):
+                for y in stroke[1::2]:
+                    self.assertAlmostEqual(y, top+offset+5.5, delta=1)
+
+    def test_offset_middle_bar(self):
+        from image_plot import map_text
+        # The short central bar sits higher than in the reference.
+        image = Image.new('RGB', (180, 160), 'white')
+        draw = ImageDraw.Draw(image)
+        for x, y in [(24, 15), (34, 64), (10, 141)]:
+            draw.rectangle((x, y-5, 179-x, y+4), fill='black')
+        glyph = map_text(image, '三')['characters'][0]
+        for (x, y, u, v), left, axis in zip(glyph['strokes'], [24, 34, 10], [15, 64, 141]):
+            self.assertAlmostEqual(y, axis, delta=1)
+            self.assertAlmostEqual(v, axis, delta=1)
+            self.assertLess(x, left+9)
+            self.assertGreater(u, 180-left-9)
+
+    def test_independent_marks_cannot_share_a_component(self):
+        from image_plot import map_text
+        from PIL import ImageFont
+        from catalog_data import HERE
+        font = ImageFont.truetype(str(HERE.parent / 'assets/NotoSansJP-VF.ttf'), 160)
+        font.set_variation_by_axes([400])
+        image = Image.new('L', (200, 210), 255)
+        draw = ImageDraw.Draw(image)
+        draw.text((10, 0), 'セ', font=font, fill=0)
+        # A display face can use round voicing marks at equal height.
+        for x in (118, 144):
+            draw.ellipse((x, 15, x+21, 36), fill=0)
+        strokes = map_text(image, 'ゼ')['characters'][0]['strokes']
+        for stroke, left in zip(strokes[-2:], (118, 144)):
+            for x, y in np.array(stroke).reshape(2, 2):
+                self.assertLess(np.hypot(x-left-11, y-26), 11)
+            self.assertGreater(stroke[3]-stroke[1], 3)
+
+    def test_dense_starts_remain_separate(self):
+        from image_plot import map_text
+        from PIL import ImageFont
+        from catalog_data import HERE
+        font = ImageFont.truetype(str(HERE.parent / 'assets/NotoSansJP-VF.ttf'), 196)
+        font.set_variation_by_axes([400])
+        image = Image.new('L', (235, 260), 255)
+        ImageDraw.Draw(image).text((12, 0), '鬱', font=font, fill=0)
+        g = map_text(image, '鬱')['characters'][0]
+        self.assertEqual(len(g['strokes']), 29)
+        # The two diagonal strokes in the right-hand 木 start on
+        # opposite sides of its vertical stem.
+        self.assertGreater(g['strokes'][13][0] - g['strokes'][12][0], 3)

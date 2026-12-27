@@ -593,7 +593,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument('--font', type=Path)
-    inputs.add_argument('--image', type=Path, help='横書きの黒文字を含むPNG。--textに同じ改行で文字列を指定')
+    inputs.add_argument('--image', type=Path, help='背景と文字色を区別しやすい横書きPNG。--text に同じ改行で文字列を指定')
     parser.add_argument('--face', type=int, default=0, help='TTC/OTC 内の書体番号（0から）')
     parser.add_argument('--weight', type=float, help='可変フォントの wght 軸')
     parser.add_argument('--text', help='出力文字列（--fontでの既定は「人心永口が」、--imageでは必須）')
