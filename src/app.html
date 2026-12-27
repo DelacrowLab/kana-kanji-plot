@@ -15,7 +15,7 @@
       --surface: #f4f4f2;
       --selected: #e6eae9;
       --accent: #293236;
-      font: 15px/1.5 "Hiragino Sans", "Yu Gothic", sans-serif;
+      font: 15px/1.5 /*local*/"Hiragino Sans", "Yu Gothic", /*/local*/sans-serif;
       color: var(--ink);
       background: var(--surface);
     }
@@ -108,7 +108,7 @@
       #transparent-paper::after { forced-color-adjust: none; background: ButtonText; }
       #transparent-paper:checked::after { background: ButtonText; }
     }
-    @font-face { font-family: PlotNotoLabel; src: url(data:font/woff;base64,d09GRgABAAAAAAsIABEAAAAADlgAAgo9AAAAAAAAAAAAAAAAAAAAAAAAAABCQVNFAAAIwAAAAK8AAAEKjAbASEdQT1MAAAlwAAAA4AAAAdLgD8UZR1NVQgAAClAAAABBAAAAQm00WS5PUy8yAAAB8AAAAEcAAABgVTtRYFNUQVQAAAqUAAAALQAAADJ5nW6hY21hcAAAAnwAAABiAAAAhAIdAuFnYXNwAAAIuAAAAAgAAAAIAAAAC2dseWYAAAMEAAAEhgAABbp/6UpjaGVhZAAAAYAAAAA2AAAANiWJ6WJoaGVhAAABuAAAAB0AAAAkBnQDMGhtdHgAAAI4AAAARAAAAEQklwRfbG9jYQAAAuAAAAAkAAAAJAqtDB9tYXhwAAAB2AAAABgAAAAgABUAVm5hbWUAAAeMAAABFgAAAfAoxEhocG9zdAAACKQAAAATAAAAIP+GADJ2aGVhAAAKxAAAACIAAAAkBrYRc3ZtdHgAAAroAAAAHgAAACQOQgcaAAEAAAACCj2nmQjQXw889QADA+gAAAAA3LAiHwAAAADnOHoBABv/BgJuAxwAAAAGAAIAAAAAAAB4nGNgZGBgfvHfAkQySP//x5THABRBAYIAjZAFqQAAAHicY2BkYGAQZAhlYGYAAUYGNAAACq0AbHicY2BmUmecwMDKwMDUxRTBwMDgDaEZ4xiMGF2BotxMDHDAyIAEHF2c/IGUAkMpc8H/DgYGlg5GBZgaJnmmu2A5NgCsyQk6AAPoAGQA4AAAAhcAIwLTAGUCeQBlAnsAZQJUADACMwA7AioANAI0ADMBHABcAmIAXAJeADQBhABcAdQAIAF5ABsCXwBUeJxjYGBgYmBgYAZiESDJCKZZGAqAtASDAFCEg0GBwYvBjyGAIZghkSGVIZ0hhyGfofT/f6AKmEwQXCaPoej///8P/+/4v/X/lv+b/y/7v/j/ov/z/s/9PxtsNlYAADv8HuwAAAAAAAAAAAAeAEEAZACQANQBEQFJAb8B3QH/AjICUgKUArsC3XicdVRLbONUFH3PaZz+3DTNx22TJk6c+CVpEieOY+fTNtMkbtok/X/SNpl0qlLUTmemiI5GQEFlhITEFo0YzYoFG1aAYAELkNiyApZIVIjfZiQWqGIzqC7PbpgOCFa2n3zPOfecex+AgL04g58Sp6AfgLqPQ7LDkRSklCVpsZHkb1M73sJQHo1lr4c3qFwmHuVmluH5+ZP83jgAEOwCQNzBtVYAjixJSCc5TqtkIWIdDrtltwV7543GzvUt9Y/5DkMncaoKD+WXMvC1cxZ+/Y58lFVPAKGjTGOUXmDXcQRci8lZ1mLRpIgcy+5+u/RqqfTKwsu3b7S2t/eJ01BrYfa5hPo9PJyeXxgDwKCjbLVRhv4PBxpk6+6v1aNC4aj61vFas7l2DKUvZ34gTtFmbWabV7+C98vT09nzO3A+ob6u9Ri/OCNCxGMQBUC58kfkOIRiREqUJMxDmziO9ZF2m8NB025CY4XxuTd4Gd3MzCx6ZXbfp8TG9oqFQy7uWxQnqoH0yF5YCY69QGWFayGhkEIxjzlmjlVSmbogBHOeQCbhj7mo6IBQkbJbMnYph3P6mYiCERDUk+IwtyzqvCY0QejdWljEkiQSJDnVh1U4votOh979wBqP8stedqgwFykso2qngWsMoTJq3IqlKb+S2NiysnkUsOf7vY70Tkn9eJKJVfzsw+5Ays8jzCxiBwBmdgJW9wAzt/lspMnrxq+STJOkwStqYkiYnrmnBJX12NSNJEGobxv4OTE46WHY9Z8gW77GFaNU6WSjuF9FE0dz5uGe7CpP28ZpBk4v1YMVnGTygiQ4zJcERbDyNyNu6dmH7nrSzrYjxsGQmv1JfKwdGARJz0jTo6Vivfxmn/4IrYXn02HO7kJ2ZyR9XRpEfV8c2gZTm2nr6IDZFpQPWlul41Um5fGIXk/Kw4hRcXY0LbXMgYGR4eUnvskYO0kbqQjjE80d9lpirM53klPWLJtdjXV39brpId9EUVgT4S9MFgUzbnc6hLKM2mCSTuQ2GG0JelTE09W8OAO/G1zt7dO3x+ZoG/q5L2xrmrs7Ok1U9yDlkjnio/OKfQDCKYNRm8wmnvg+7JNNn3Y6qZuCZ8Ci52CyNKtdBKqn1xYaCSlcCBKeeSTd3lPfh7XZUjik3gPtbMMYox8wT53GMJczjP7lIuQLdxXlbkFoTAWnXizy5WCwzPNlhMpU8WSzcVLiKjdLmyfFmtiayLdEsZWfaIltpfBNzDLwrNL20lzqdC1Grc5eS5/D4q05Cc+OOG40zXcYM4r6Hq5n8Ox/iOsj/7ijtB38zxV0GzT1jzMHXMRfS0ipQMbNzfCRlZxQ90RcOb+Y8Epud44fidapUWZ8xJ/wuwLOHnMgF4soIf9wxubimSEf3dsz7E+hSGVU68GJNRwQn4HBtk8WNiXLSTuewavEIJkpjSyuddcePAjwZh81QItUdEmCUcX46FFF/SYhd5FKZy9GW8G+dxAeLTvc0VXs2u2p7fCfa4vNOE4NNWomA7dK3dqD6+onVSUSh/fPf1yNSH8B8iYmSAAAeJx9kLFOAlEQRc8KmGCMtZXZDk0EgdCojRo1hgKMGq0RUEgEDaB0foe/YOcX+GnGs29XpTKTtzkzc2fe3Qes8EqOKF8E3jwpR6ybpbzEGh8Z5zjgM+P8gqZAk6+Ml9mIzlKO+JuNCgtcZDW6452YOlVqNCgHqssxh/R45Ja+vMmAmfHEHjvGPESFzq+mQlca2dti24k5Q/UD6cLu1DPhxW/PyqnKsd2YlhtG4YYSl1afVXXNS+5rmc88sZ2O+qnU5Dzsu1f5YHWi14qOq3rf1/ExR7Sln9mfyWSuzJV+huapsq32hOvgbGo98RRn+5Jtdb+1EI3wIskL1dm1Mw7asnN9XfS9I/m//++8UTHUt+/4DfVURFoAAHicY2BmAIP/zQxGDFgAAChEAbgAAAEAAf//AAp4nGNgZGBk4GHIYmBgeMWQxMDCwObi5hPCoJZcWZTDYJFelJrNYJGRmJfJoJadmJfIoJaTWJLHYMHAxgACTED1cgwqDFoMy6AizEARHgYhBgmGKQzM//cylDEwM1sz1DAw/u8AyogxsGQmpyUBcUlmSmp+UX5uHhn2aTGYMVih2CcBdIMGkG0KEW0AijNvBrMZgWxGEM1QAaZ5wKQYA8jXDA5ACDQTrOKpNABVGyl9AHicjVC7CsJAEJyL77dfcfgJFpZiIZYWWgYRlUiKYOPn+QGCvZ0igmiKdMFinTujGLRwjr1ddub2loECUEYHfeS7vcEQerIOltCzYOpBz11/Ae25vgu9dFc+NLLUQwTmnfKmgY+iqWxk4dhchKNaRqnaaoQ651vIDinIgTGWSLaylyjpMctFQoklTmlDCZPqiC+8OFZnnpudEn0ycv1+9S/kxrjL5b3fxmzBveOf6nPq3xN10bP3A05yQLeadM54WOPtIMMqhzwKdLNEByuoJkyD3BNGoagxcwxjtQ8gS1aReJxjYGRgYOBisGNwYGBzcfMJYVBLrizKYTBIL0rNZjDISMzLZDDITsxLZDDISSzJYzBgYAGqZ/j/nwEOALhwDR8AAAB4nGNgZGBk4ABiBgYRMCnDyFCenlHCyAlkMwEhkGRkZZzAwADGnxkYAEkUBCQAAAB4nGNgFGBg/PKPh4GB+QVDyP86liwGBgZGBmTACACGMwU9AAB4nGN+wcDAXMAwGQrbGJ1BkCEEQgNZOxgDAZHAB2sAAA==) format("woff"); }
+/*local*/    @font-face { font-family: PlotNotoLabel; src: url(data:font/woff;base64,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) format("woff"); }
     @font-face { font-family: PlotYuLabel; src: local("YuGothic-Regular"), url("font-plots/yu/label.woff") format("woff"); }
     @font-face { font-family: PlotHiraLabel; src: local("HiraKakuProN-W3"), url("font-plots/hira/label.woff") format("woff"); }
     #font-picker [data-font="noto"] { font-family: PlotNotoLabel, sans-serif; }
@@ -118,7 +118,7 @@
     #font-picker > label { display: block; font-size: 13px; margin-bottom: 5px; }
     #font-picker button { text-align: left; overflow-wrap: anywhere; }
     #font-picker > button::after { flex-shrink: 0; }
-    .row-group th { position: static; padding: 5px 8px; background: var(--surface); font-weight: 640; }
+/*/local*/    .row-group th { position: static; padding: 5px 8px; background: var(--surface); font-weight: 640; }
     figure.multiple { width: 100%; }
     .mobile-actions { gap: 6px; flex-wrap: wrap; }
     #catalog { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -301,12 +301,12 @@
     <aside id="tools-slot">
       <section id="inspector" aria-labelledby="settings-title">
         <h2 id="settings-title">表示設定</h2>
-        <div class="group-picker" id="font-picker">
+<!--local-->        <div class="group-picker" id="font-picker">
           <label id="font-label" for="plot-font">書体</label>
           <button id="plot-font" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="font-options" aria-labelledby="font-label font-current"><span id="font-current" data-font="noto">Noto Sans JP Regular</span></button>
           <div id="font-options" class="picker-options" role="menu" aria-labelledby="font-label" hidden></div>
         </div>
-        <div class="marks">
+<!--/local-->        <div class="marks">
           <label><input id="show-letter" type="checkbox" checked>文字</label>
           <label><input id="show-starts" type="checkbox" checked>始点</label>
           <label><input id="show-ends" type="checkbox" checked>終点</label>
@@ -368,7 +368,7 @@
         <p>制作　<strong>DelacrowLab</strong></p>
         <p>教育漢字の学年は文部科学省の<a href="https://www.mext.go.jp/content/20230120-mxt_kyoiku02-100002604_01.pdf#page=44" target="_blank" rel="noopener noreferrer">学年別漢字配当表</a>に従っています。</p>
         <p>常用漢字2,136字、<a href="https://www.jpo.go.jp/system/process/shutugan/pcinfo/make/document/doc_rules/100121338.pdf" target="_blank" rel="noopener noreferrer">JIS第1水準・第2水準</a>をそれぞれ2,965字・3,390字、ひらがな88字、カタカナ93字を収録。重複を除いて計6,540字です。JISの各水準の一覧は区点順です。教育漢字以外の1,110字は文化庁の<a href="https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/joyokanjihyo_sakuin/" target="_blank" rel="noopener noreferrer">常用漢字表の代表音訓索引</a>順です。濁音・半濁音、小書き、旧仮名、繰り返し記号を含みます。</p>
-        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。</p>
+        <p>筆順は <a href="https://kanjivg.tagaini.net/" target="_blank" rel="noopener noreferrer">KanjiVG（Ulrich Apel と貢献者）</a>。筆順に基づく座標データは <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> です。字形は <a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP Regular（SIL Open Font License 1.1）</a> の輪郭を使用しています。<!--local-->游ゴシックとヒラギノ角ゴの表示には、それぞれの書体から生成した字形と端点を使用します。<!--/local--></p>
   </dialog>
   <script type="application/json" id="glyph-data">__GLYPH_DATA__</script>
   <script>
@@ -432,14 +432,14 @@
     let activeCharacter = '';
     let activeLetters = [];
     let composing = false;
-    const fontNames = {noto: 'Noto Sans JP Regular', yu: '游ゴシック Regular', hira: 'ヒラギノ角ゴ ProN W3'};
-    const plots = {yu: new Map(), hira: new Map()};
+    const fontNames = {noto: 'Noto Sans JP Regular'/*local*/, yu: '游ゴシック Regular', hira: 'ヒラギノ角ゴ ProN W3'/*/local*/};
+/*local*/    const plots = {yu: new Map(), hira: new Map()};
     const pendingPlots = new Map();
-    let plotFont = 'noto';
+/*/local*/    let plotFont = 'noto';
     let revision = 0;
     let run = layoutRun('');
 
-    window.registerFontPlot = (font, ch, glyph, metrics) => {
+/*local*/    window.registerFontPlot = (font, ch, glyph, metrics) => {
       if (plots[font] && typeof glyph?.outline === 'string' && Array.isArray(glyph.strokes)
           && Array.isArray(metrics) && metrics.length === 3 && metrics.every(Number.isFinite)) {
         plots[font].set(ch, {glyph, metrics});
@@ -461,8 +461,8 @@
       return pendingPlots.get(file);
     }
 
-    function displayedGlyph(ch) {
-      return plotFont === 'noto' ? DATA.glyphs[ch] : plots[plotFont].get(ch).glyph;
+/*/local*/    function displayedGlyph(ch) {
+      return /*local*/plotFont === 'noto' ? /*/local*/DATA.glyphs[ch]/*local*/ : plots[plotFont].get(ch).glyph/*/local*/;
     }
 
     const inputAliases = {叱:'𠮟', 剥:'剝', 填:'塡', 頬:'頰'};
@@ -501,7 +501,7 @@
           items.push({ch, dx: pen, dy: 0});
           pen += em;
         } else {
-          const [advance, offsetX, offsetY] = plotFont === 'noto' ? metrics.glyphs[ch] : plots[plotFont].get(ch).metrics;
+          const [advance, offsetX, offsetY] = /*local*/plotFont === 'noto' ? /*/local*/metrics.glyphs[ch]/*local*/ : plots[plotFont].get(ch).metrics/*/local*/;
           items.push({ch, dx: pen + offsetX, dy: offsetY});
           pen += advance;
         }
@@ -751,8 +751,8 @@
       activeCharacter = valid ? value : '';
       activeLetters = valid ? chars : [];
       const current = ++revision;
-      const missing = valid && plotFont !== 'noto'
-        ? [...new Set(chars)].filter(ch => !plots[plotFont].has(ch)) : [];
+      const missing = /*local*/valid && plotFont !== 'noto'
+        ? [...new Set(chars)].filter(ch => !plots[plotFont].has(ch)) : /*/local*/[];
       const ready = valid && !missing.length;
       run = layoutRun(ready ? value : '');
       blank.textContent = missing.length ? '字形を読み込み中…' : '';
@@ -793,7 +793,7 @@
       updateNavigation();
       showCoordinates();
       updatePreview();
-      if (missing.length) {
+/*local*/      if (missing.length) {
         Promise.all(missing.map(ch => loadPlot(plotFont, ch))).then(() => {
           if (current !== revision) return;
           run = layoutRun(value);
@@ -812,7 +812,7 @@
           blank.append(document.createElement('br'), restore);
         });
       }
-    }
+/*/local*/    }
 
     function chooseCharacter(character) {
       input.value = character;
@@ -1208,7 +1208,7 @@
       });
     }
     pngPair.addEventListener('change', describePreview);
-    const fontOptions = document.getElementById('font-options');
+/*local*/    const fontOptions = document.getElementById('font-options');
     const closeFonts = bindPicker(document.getElementById('plot-font'), fontOptions);
     function setPlotFont(font) {
       plotFont = font;
@@ -1233,7 +1233,7 @@
       });
       fontOptions.append(option);
     }
-    pngButton.addEventListener('click', downloadPng);
+/*/local*/    pngButton.addEventListener('click', downloadPng);
     exportButton.addEventListener('click', () => {
       if (run.items.length && !composing) saveBlob(makeExportSvg(activeCharacter, false), activeCharacter, 'svg');
     });

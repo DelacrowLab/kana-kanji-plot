@@ -2,15 +2,37 @@
 
 KanjiVGの各画をフォントの輪郭と照合し、かな・漢字の始点と終点を240 × 240の字面上に配置するPythonプログラムです。
 
-## 手元のフォントで生成する
+## CLIの使い方
 
-リポジトリのルートで仮想環境を作り、依存パッケージをインストールします。
+### 準備
+
+Python 3.11を使った例です。すでにリポジトリが手元にある場合はそのフォルダに移動し、仮想環境の作成から始めてください。
 
 ```sh
+git clone https://github.com/DelacrowLab/kana-kanji-plot.git
+cd kana-kanji-plot
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r src/requirements.txt
-python src/plot_font.py --font assets/NotoSansJP-VF.ttf --weight 400 --output sample.svg
+```
+
+WindowsのPowerShellでは仮想環境を `py -3.11 -m venv .venv` で作り、`source` の行を `.\.venv\Scripts\Activate.ps1` に置き換えます。
+
+### 文字列から画像を作る
+
+同梱のNoto Sans JP Regularで「筆順」を描きます。1行目で文字と点を重ねた画像、2行目で白背景に点だけを配置した画像を作ります。どちらも実行したフォルダに保存します。
+
+```sh
+python src/plot_font.py --font assets/NotoSansJP-VF.ttf --weight 400 --text "筆順" --output sample.png
+python src/plot_font.py --font assets/NotoSansJP-VF.ttf --weight 400 --text "筆順" --glyph-opacity 0 --background white --output dots.png
+```
+
+`--text` の値を空白のない文字列に変更してください。全オプションは `python src/plot_font.py --help` で確認できます。
+
+### 書体と出力形式
+
+```sh
+python src/plot_font.py --font assets/NotoSansJP-VF.ttf --weight 400 --text "筆順" --output sample.svg
 ```
 
 `--font` に日本語のアウトラインフォント（TTF・OTF・TTC・OTC）を指定します。コレクション内の書体は `--face 0` のように0始まりの番号で選べます。可変フォントは `--weight` を省くと書体の既定値を使います。
@@ -88,6 +110,18 @@ python3 src/build.py --output 'かなの筆順プロット.html'
 ```
 
 生成したHTMLをブラウザーで開くと、校正済みの6,540字をオフラインで表示・保存できます。Pythonのテストは `python -m unittest discover -s src` で実行できます。フォントはSIL Open Font License 1.1で配布されています。[同梱のライセンス](assets/OFL-Noto-Sans-JP.txt)
+
+### Cloudflare Pages用のビルド
+
+リポジトリ直下で次のコマンドを実行します。公開用のビルドにはPython 3の標準ライブラリを使います。CLI用の依存パッケージは不要です。
+
+```sh
+python3 src/build.py --pages dist
+```
+
+Cloudflare PagesではGitHubの本番ブランチを `main`、ビルドコマンドを上記のコマンド、出力先を `dist` に指定します。`dist` は公開専用です。他のファイルが入っているとビルドを中止します。
+
+公開版の字形はNoto Sans JP Regularのみです。検索結果への掲載を避けるため、HTMLのrobotsメタタグと `_headers` の両方で `noindex, nofollow` を指定します。URLを知っている人はログインせずに閲覧できます。
 
 ### 複数書体の回帰試験
 

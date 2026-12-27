@@ -15,3 +15,4 @@ __pycache__/
 
 /font-plots/
 /.plot-audit-cache.json
+/dist/
