@@ -20,7 +20,7 @@ from fontTools.svgLib.path import parse_path
 from alignment import disk_fits
 from branch_audit import branch_findings
 from cap_audit import roof_cap_findings, short_dot_findings
-from catalog_data import HERE, load_catalog
+from catalog_data import HERE, bundled, load_catalog
 from component_audit import component_findings, examples, hook_centers, enclosure_findings
 from containment import InkBoundary, RADIUS
 from geometry import SamplingPen
@@ -293,20 +293,6 @@ def worker(task):
         return inspect(ch, face, glyph, radius, *options)
     except (ValueError, TypeError, KeyError, IndexError, OverflowError) as exc:
         return [issue('error', 'invalid-input-or-reference', detail=str(exc))]
-
-
-def bundled(ch, face, folder):
-    path = folder / face / f'{ord(ch):x}.js'
-    if not path.exists():
-        return None
-    raw = path.read_text(encoding='utf8').strip()
-    prefix = 'window.registerFontPlot('
-    if not raw.startswith(prefix) or not raw.endswith(');'):
-        raise ValueError('登録データの形式が違います')
-    font, character, glyph, _ = json.loads('['+raw[len(prefix):-2]+']')
-    if (font, character) != (face, ch):
-        raise ValueError('登録データの文字または書体が違います')
-    return glyph
 
 
 def read_html(path):

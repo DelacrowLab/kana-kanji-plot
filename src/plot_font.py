@@ -1,4 +1,4 @@
-"""指定したフォントの輪郭に合わせて、かな・漢字の始点と終点を推定する。"""
+"""指定したフォントまたはPNGの字形に合わせて、かな・漢字の始点と終点を推定する。"""
 import argparse
 import hashlib
 import json
@@ -501,6 +501,16 @@ def to_svg(data, *, dots='both', dot_size=100, dot_color='#df1422',
     return ET.tostring(canvas, encoding='unicode')
 
 
+def _circle(mask, cx, cy, radius):
+    x0, x1 = max(0, int(cx-radius)), min(mask.shape[1], int(cx+radius)+1)
+    y0, y1 = max(0, int(cy-radius)), min(mask.shape[0], int(cy+radius)+1)
+    yy, xx = np.ogrid[y0:y1, x0:x1]
+    distance = np.hypot(xx + .5 - cx, yy + .5 - cy)
+    coverage = np.clip(radius + .5 - distance, 0, 1)
+    patch = mask[y0:y1, x0:x1]
+    np.maximum(patch, np.rint(255 * coverage).astype(np.uint8), out=patch)
+
+
 def save_png(data, output, *, dots='both', dot_size=100, dot_color='#e01823',
              background='white', glyph_opacity=25):
     # Match the HTML export scale. Supersample only one character at a time.
@@ -529,13 +539,7 @@ def save_png(data, output, *, dots='both', dot_size=100, dot_color='#e01823',
             for _, x, y, r in markers(glyph, dots, dot_size):
                 # Only the outermost pixel blends. Use a union for overlapping dots.
                 cx, cy, radius = x * scale, y * scale, r * scale
-                x0, x1 = max(0, int(cx-radius)), min(size, int(cx+radius)+1)
-                y0, y1 = max(0, int(cy-radius)), min(size, int(cy+radius)+1)
-                yy, xx = np.ogrid[y0:y1, x0:x1]
-                distance = np.hypot(xx + .5 - cx, yy + .5 - cy)
-                coverage = np.clip(radius + .5 - distance, 0, 1)
-                patch = mask[y0:y1, x0:x1]
-                np.maximum(patch, np.rint(255 * coverage).astype(np.uint8), out=patch)
+                _circle(mask, cx, cy, radius)
             paint(Image.fromarray(mask), dot_color, idx * size)
     info = PngInfo()
     info.add_itxt('Description', image_metadata(data))
@@ -548,12 +552,51 @@ def parse_color(value):
     return '#' + value.lstrip('#')
 
 
+def _plot_image(path, text, output, *, dots='both', dot_size=100, dot_color='#e01823',
+                background=None, glyph_opacity=None):
+    from image_plot import map_text
+    with Image.open(path, formats=['PNG']) as original:
+        if original.is_animated:
+            raise ValueError('静止PNGを指定してください')
+        image = original.convert('RGBA')
+    data = map_text(image, text)
+    if output.suffix.lower() == '.json':
+        output.write_text(json.dumps(data, ensure_ascii=False), encoding='utf8')
+        return
+    if background is not None or glyph_opacity is not None:
+        from image_plot import glyph_alpha
+        opacity = 100 if glyph_opacity is None else glyph_opacity
+        canvas = Image.new('RGBA', image.size,
+                           (0, 0, 0, 0) if background == 'transparent' else 'white')
+        if opacity:
+            alpha = glyph_alpha(image, opacity)
+            ink = Image.new('RGBA', image.size, '#17191b')
+            ink.putalpha(Image.fromarray(alpha))
+            canvas.alpha_composite(ink)
+        image = canvas
+    mask = np.zeros((image.height, image.width), dtype=np.uint8)
+    for glyph in data['characters']:
+        for stroke in glyph['strokes']:
+            for side, which in enumerate(('start', 'end')):
+                if dots in ('both', which):
+                    x, y = stroke[2*side:2*side+2]
+                    _circle(mask, x, y, glyph['radius'] * dot_size / 100)
+    layer = Image.new('RGBA', image.size, dot_color)
+    layer.putalpha(Image.fromarray(mask))
+    image.alpha_composite(layer)
+    info = PngInfo()
+    info.add_itxt('Description', json.dumps(data['source'], ensure_ascii=False))
+    image.save(output, format='PNG', pnginfo=info)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--font', type=Path, required=True)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('--font', type=Path)
+    inputs.add_argument('--image', type=Path, help='横書きの黒文字を含むPNG。--textに同じ改行で文字列を指定')
     parser.add_argument('--face', type=int, default=0, help='TTC/OTC 内の書体番号（0から）')
     parser.add_argument('--weight', type=float, help='可変フォントの wght 軸')
-    parser.add_argument('--text', default='人心永口が', help='出力文字列（既定は書体確認用の「人心永口が」）')
+    parser.add_argument('--text', help='出力文字列（--fontでの既定は「人心永口が」、--imageでは必須）')
     parser.add_argument('--output', type=Path, required=True, help='出力先の .png、.svg または .json')
     image = parser.add_argument_group('PNG・SVGの表示設定')
     image.add_argument('--dots', choices=('both', 'start', 'end', 'none'),
@@ -566,6 +609,8 @@ def main():
     image.add_argument('--glyph-opacity', type=int, metavar='PERCENT',
                        help='文字の濃さ（0〜100、0で文字なし、PNGの既定は25）')
     args = parser.parse_args()
+    if args.text is None and args.font:
+        args.text = '人心永口が'
     suffix = args.output.suffix.lower()
     if not args.text or args.face < 0 or suffix not in ('.json', '.svg', '.png'):
         parser.error('文字列、0以上の書体番号、出力拡張子（.json、.svg、.png）を確認してください')
@@ -577,6 +622,19 @@ def main():
         parser.error('--dot-size は25〜200の整数で指定してください')
     if args.glyph_opacity is not None and not 0 <= args.glyph_opacity <= 100:
         parser.error('--glyph-opacity は0〜100の整数で指定してください')
+    if args.image is not None:
+        if args.weight is not None or args.face or suffix == '.svg':
+            parser.error('--imageでは書体設定とSVG出力を指定できません')
+        if not args.image.is_file():
+            parser.error('入力PNGが見つかりません')
+        if args.image.resolve() == args.output.resolve() or (
+                args.output.exists() and args.image.samefile(args.output)):
+            parser.error('画像と出力先は別々に指定してください')
+        try:
+            _plot_image(args.image, normalize_kana_input(args.text), args.output, **settings)
+        except (OSError, ValueError) as exc:
+            parser.exit(1, f'{parser.prog}: {exc}\n')
+        return
     if args.font.resolve() == args.output.resolve():
         parser.error('フォントと出力先は別々に指定してください')
     try:

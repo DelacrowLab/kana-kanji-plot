@@ -52,3 +52,17 @@ def load_catalog(base_path, supplement=None):
             base['collections'][key] = {'label': label, 'characters': repertoire}
         apply_component_review(base['glyphs'])
     return base
+
+
+def bundled(ch, face, folder):
+    path = folder / face / f'{ord(ch):x}.js'
+    if not path.exists():
+        return None
+    raw = path.read_text(encoding='utf8').strip()
+    prefix = 'window.registerFontPlot('
+    if not raw.startswith(prefix) or not raw.endswith(');'):
+        raise ValueError('登録データの形式が違います')
+    font, character, glyph, _ = json.loads('['+raw[len(prefix):-2]+']')
+    if (font, character) != (face, ch):
+        raise ValueError('登録データの文字または書体が違います')
+    return glyph
